@@ -224,6 +224,8 @@ cells. The two conceptual schematics are supplied directly as vector PDFs.
   Gaussian CRPS, and ensemble CRPS.
 - `codyna.model.map` provides polynomial libraries, sparse law selection,
   Bayesian coefficient refitting, prediction, and uncertainty decomposition.
+- `codyna.utils` provides posterior trajectory plots, mapper uncertainty plots,
+  and four-panel PDE heatmaps using the same visual conventions as the paper.
 
 For example:
 
@@ -242,6 +244,47 @@ u_xx = derivative.operator @ stitched_field
 
 score_gaussian = crps_gaussian(mean, std, truth)
 score_particles = crps_ensemble(samples, truth)
+```
+
+Plot an identification posterior and a recovered latent law with uncertainty:
+
+```python
+from codyna.utils import plot_mapper_posterior, plot_posterior
+
+plot_posterior(
+    identification,
+    true_states=true_state,
+    plot_indices=state_columns,
+    subplot_titles=state_labels,
+    save_fig_as="identification.pdf",
+)
+
+plot_mapper_posterior(
+    mapped_law,
+    X_state=X_train,
+    true_eta=eta_truth,
+    save_fig_as="mapping.pdf",
+)
+```
+
+For a PDE posterior with shape
+`(n_patches, n_times, state_dimension)`, create the manuscript-style
+`True | Predicted | Posterior std | Error` panels with:
+
+```python
+from codyna.utils import plot_heatmaps
+
+plot_heatmaps(
+    identification,
+    x_vec=spatial_grid,
+    t_vec=time_grid,
+    solution_indices=[field_column, latent_column],
+    true_fields=[true_field, true_latent],
+    row_titles=[r"$u$", r"$\eta$"],
+    train_idx=train_index,
+    title="Allen-Cahn identification",
+    save_fig_as="allen_cahn_identification.pdf",
+)
 ```
 
 ## Tests
