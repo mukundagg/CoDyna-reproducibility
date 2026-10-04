@@ -8,6 +8,8 @@ working directories, and intermediate artifacts are intentionally excluded.
 
 ## Install
 
+Python 3.11 or newer is required.
+
 ```bash
 uv sync --extra experiments --extra test
 ```
@@ -28,4 +30,3 @@ generators that produced them are in `codyna/experiments/datasets/`.
 This repository is private while the submission release is being prepared. A
 versioned public release will be archived on Zenodo and its DOI added to the
 manuscript's code-and-data availability statement.
-
