@@ -52,7 +52,9 @@ class SquareRootKalmanFilterSmoother:
 
     @classmethod
     def tree_unflatten(cls, aux, children):
-        return cls(**aux, measurement_injection_fn=children[0], constraint_fn=children[1])
+        return cls(
+            **aux, measurement_injection_fn=children[0], constraint_fn=children[1]
+        )
 
     def init_filter(self, n, *, dtype=jnp.float64, x0=None, P0=None):
         if x0 is None:
@@ -125,7 +127,9 @@ class SquareRootKalmanFilterSmoother:
         x_flat = x_pred[:, 0]
 
         def h_flat(x_vec):
-            return jnp.reshape(jnp.asarray(h(jnp.reshape(x_vec, (-1, 1))), dtype=x_pred.dtype), (-1,))
+            return jnp.reshape(
+                jnp.asarray(h(jnp.reshape(x_vec, (-1, 1))), dtype=x_pred.dtype), (-1,)
+            )
 
         y_pred = jnp.reshape(h_flat(x_flat), (-1, 1))
         H = jax.jacfwd(h_flat)(x_flat)
@@ -176,7 +180,9 @@ class SquareRootKalmanFilterSmoother:
                 y_t = result
 
         if h is not None:
-            x_post, L_post, nll_t = self._update_nonlinear(x_pred, L_pred, y_t, h, R_eff)
+            x_post, L_post, nll_t = self._update_nonlinear(
+                x_pred, L_pred, y_t, h, R_eff
+            )
         else:
             x_post, L_post, nll_t = self._update(x_pred, L_pred, y_t, H, R_eff)
 
@@ -239,9 +245,7 @@ class SquareRootKalmanFilterSmoother:
             else self.measurement_injection_fn
         )
         _constraint_fn = (
-            constraint_fn
-            if constraint_fn is not None
-            else self.constraint_fn
+            constraint_fn if constraint_fn is not None else self.constraint_fn
         )
 
         # Resolve B and u — default to zeros so B@u = 0 when not provided.
@@ -362,9 +366,7 @@ class SquareRootKalmanFilterSmoother:
             else self.measurement_injection_fn
         )
         _constraint_fn = (
-            constraint_fn
-            if constraint_fn is not None
-            else self.constraint_fn
+            constraint_fn if constraint_fn is not None else self.constraint_fn
         )
 
         u_dim = u.shape[-1] if u is not None else 1
@@ -472,8 +474,8 @@ class SquareRootKalmanFilterSmoother:
             u=u,
         )
 
-        x_filt = f_out["x_hist"]   # (T, n)
-        P_filt = f_out["P_hist"]   # (T, n, n)
+        x_filt = f_out["x_hist"]  # (T, n)
+        P_filt = f_out["P_hist"]  # (T, n, n)
         x_pred = f_out["x_pred_hist"]  # (T, n)
         P_pred = f_out["P_pred_hist"]  # (T, n, n)
 
@@ -524,6 +526,7 @@ class SquareRootKalmanFilterSmoother:
 # Constraint-function factories
 # ---------------------------------------------------------------------------
 
+
 def make_linear_constraint_fn(D, d):
     """Equality constraint fn for linear g(x) = D @ x = d(t).
 
@@ -545,15 +548,18 @@ def make_linear_constraint_fn(D, d):
         D = D[None, :]
 
     if callable(d):
+
         def _get_d(t):
             return jnp.reshape(d(t), (-1,))
     else:
         _d_arr = jnp.asarray(d, dtype=jnp.float64)
         if _d_arr.ndim >= 2:
+
             def _get_d(t):
                 return _d_arr[t]
         else:
             _d_const = jnp.reshape(_d_arr, (-1,))
+
             def _get_d(t):
                 return _d_const
 
@@ -584,15 +590,18 @@ def make_ekf_constraint_fn(g, d):
         Uses jax.jacfwd to linearise g at the posterior mean each step.
     """
     if callable(d):
+
         def _get_d(t):
             return jnp.reshape(d(t), (-1,))
     else:
         _d_arr = jnp.asarray(d, dtype=jnp.float64)
         if _d_arr.ndim >= 2:
+
             def _get_d(t):
                 return _d_arr[t]
         else:
             _d_const = jnp.reshape(_d_arr, (-1,))
+
             def _get_d(t):
                 return _d_const
 

@@ -88,11 +88,13 @@ def _pipeline_sha256(case: str) -> str:
 
 def _implementation_sha256() -> str:
     """Fingerprint code that constructs and propagates the PDE posterior."""
-    return _sha256_files([
-        Path(__file__),
-        PROJECT_DIR / "codyna" / "model" / "inferrer.py",
-        PROJECT_DIR / "codyna" / "estimators" / "spatial_kalman.py",
-    ])
+    return _sha256_files(
+        [
+            Path(__file__),
+            PROJECT_DIR / "codyna" / "model" / "inferrer.py",
+            PROJECT_DIR / "codyna" / "estimators" / "spatial_kalman.py",
+        ]
+    )
 
 
 def _update_array_digest(digest: Any, name: str, value: Any) -> None:
@@ -113,7 +115,9 @@ def _problem_input_fingerprint(
     """Hash every serialisable input shared by DPLR and particle MC."""
     digest = hashlib.sha256()
     digest.update(problem.case.encode("utf-8"))
-    digest.update(f"seed={seed};particles={n_particles};batch={batch_size}".encode("ascii"))
+    digest.update(
+        f"seed={seed};particles={n_particles};batch={batch_size}".encode("ascii")
+    )
     for name in ("trajectory", "c_mean", "Sigma_c", "P0_z", "Q_z"):
         _update_array_digest(digest, name, getattr(problem, name))
     for name in sorted(problem.truth):
@@ -121,7 +125,9 @@ def _problem_input_fingerprint(
     digest.update(repr(sorted(problem.state_sources.items())).encode("utf-8"))
     digest.update(repr(sorted(problem.diagnostic_sources.items())).encode("utf-8"))
     digest.update(repr(problem.eta_source).encode("utf-8"))
-    digest.update(json.dumps(problem.metadata, sort_keys=True, default=str).encode("utf-8"))
+    digest.update(
+        json.dumps(problem.metadata, sort_keys=True, default=str).encode("utf-8")
+    )
     return digest.hexdigest()
 
 
@@ -157,7 +163,9 @@ class PrognosisProblem:
         self.P0_z = np.asarray(self.P0_z, dtype=np.float64)
         self.Q_z = np.asarray(self.Q_z, dtype=np.float64)
         if self.trajectory.ndim != 2 or self.trajectory.shape[0] < 2:
-            raise ValueError("trajectory must have shape (time, state) with at least two steps")
+            raise ValueError(
+                "trajectory must have shape (time, state) with at least two steps"
+            )
         nz = self.trajectory.shape[1]
         if self.P0_z.shape != (nz, nz) or self.Q_z.shape != (nz, nz):
             raise ValueError("P0_z and Q_z must match the integrable state dimension")
@@ -168,7 +176,9 @@ class PrognosisProblem:
         if set(self.diagnostic_sources) - set(self.truth):
             raise ValueError("every diagnostic needs a truth trajectory")
         if (set(self.state_sources) | set(self.diagnostic_sources)) - set(self.scales):
-            raise ValueError("every scored state and diagnostic needs a normalization scale")
+            raise ValueError(
+                "every scored state and diagnostic needs a normalization scale"
+            )
         for name, arr in self.truth.items():
             value = np.asarray(arr, dtype=np.float64)
             if value.shape[0] != self.trajectory.shape[0]:
@@ -193,7 +203,9 @@ def _gaussian_crps(mu: Any, std: Any, truth: Any) -> float:
     z = (truth - mu) / std
     cdf = 0.5 * (1.0 + erf(z / np.sqrt(2.0)))
     pdf = np.exp(-0.5 * z**2) / np.sqrt(2.0 * np.pi)
-    return float(np.mean(std * (z * (2.0 * cdf - 1.0) + 2.0 * pdf - 1.0 / np.sqrt(np.pi))))
+    return float(
+        np.mean(std * (z * (2.0 * cdf - 1.0) + 2.0 * pdf - 1.0 / np.sqrt(np.pi)))
+    )
 
 
 def _identification_metrics(case: str, g: Mapping[str, Any]) -> dict[str, Any]:
@@ -207,8 +219,10 @@ def _identification_metrics(case: str, g: Mapping[str, Any]) -> dict[str, Any]:
         uxx_true = np.asarray(g["u_xx_true_sparse"])
         ut_true = float(g["EPS2"]) * uxx_true + 5.0 * u_true - eta_true
         eta_pred, eta_std = mean[:, :, 2], np.sqrt(np.maximum(cov[:, :, 2, 2], 1e-12))
-        states = (("u", mean[:, :, 0], u_true, cov[:, :, 0, 0]),
-                  ("u_t", mean[:, :, 1], ut_true, cov[:, :, 1, 1]))
+        states = (
+            ("u", mean[:, :, 0], u_true, cov[:, :, 0, 0]),
+            ("u_t", mean[:, :, 1], ut_true, cov[:, :, 1, 1]),
+        )
     elif case == "allen_cahn_unknown_eps2_sparse":
         mean, cov = np.asarray(g["mean_id"]), np.asarray(g["cov_id"])
         u_true, eta_true = np.asarray(g["id_u_sparse"]), np.asarray(g["id_eta_sparse"])
@@ -216,19 +230,27 @@ def _identification_metrics(case: str, g: Mapping[str, Any]) -> dict[str, Any]:
         ut_true = float(g["EPS2"]) * uxx_true + 5.0 * u_true - eta_true
         eta_pred = np.asarray(g["eta_cubic"])
         eta_std = np.asarray(g["eta_cubic_std"])
-        states = (("u", mean[:, :, 0], u_true, cov[:, :, 0, 0]),
-                  ("u_t", mean[:, :, 1], ut_true, cov[:, :, 1, 1]))
+        states = (
+            ("u", mean[:, :, 0], u_true, cov[:, :, 0, 0]),
+            ("u_t", mean[:, :, 1], ut_true, cov[:, :, 1, 1]),
+        )
     elif case in ("burgers_dense", "burgers_sparse"):
         mean, cov = np.asarray(g["mean_id"]), np.asarray(g["cov_id"])
         if case.endswith("sparse"):
-            u_true, ux_true, eta_true = (np.asarray(g[name]) for name in
-                                         ("id_u_sparse", "id_ux_sparse", "id_eta_sparse"))
+            u_true, ux_true, eta_true = (
+                np.asarray(g[name])
+                for name in ("id_u_sparse", "id_ux_sparse", "id_eta_sparse")
+            )
         else:
-            u_true, ux_true, eta_true = (np.asarray(g[name]) for name in ("id_u", "id_ux", "id_eta"))
+            u_true, ux_true, eta_true = (
+                np.asarray(g[name]) for name in ("id_u", "id_ux", "id_eta")
+            )
         eta_pred, eta_std = mean[:, :, 3], np.sqrt(np.maximum(cov[:, :, 3, 3], 1e-12))
-        states = (("u", mean[:, :, 0], u_true, cov[:, :, 0, 0]),
-                  ("u_t", mean[:, :, 1], -eta_true, cov[:, :, 1, 1]),
-                  ("u_x", mean[:, :, 2], ux_true, cov[:, :, 2, 2]))
+        states = (
+            ("u", mean[:, :, 0], u_true, cov[:, :, 0, 0]),
+            ("u_t", mean[:, :, 1], -eta_true, cov[:, :, 1, 1]),
+            ("u_x", mean[:, :, 2], ux_true, cov[:, :, 2, 2]),
+        )
     else:
         return {}
 
@@ -237,19 +259,33 @@ def _identification_metrics(case: str, g: Mapping[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {"identification_train_idx": train_idx}
     for name, pred, truth, variance in states:
         nrmse = _fixed_nrmse(np.asarray(pred)[test], np.asarray(truth)[test])
-        crps = _gaussian_crps(np.asarray(pred)[test], np.sqrt(np.maximum(np.asarray(variance)[test], 1e-12)), np.asarray(truth)[test])
+        crps = _gaussian_crps(
+            np.asarray(pred)[test],
+            np.sqrt(np.maximum(np.asarray(variance)[test], 1e-12)),
+            np.asarray(truth)[test],
+        )
         out[f"id_{name}_nrmse"] = nrmse
         out[f"id_{name}_crps"] = crps
-        state_nrmse.append(nrmse); state_crps.append(crps)
-    out.update({
-        "id_common_state_nrmse": float(np.mean(state_nrmse)),
-        "id_common_state_crps": float(np.mean(state_crps)),
-        "id_eta_nrmse": _fixed_nrmse(eta_pred[test], eta_true[test]),
-        "id_eta_crps": _gaussian_crps(eta_pred[test], eta_std[test], eta_true[test]),
-        "id_state_names": ",".join(state[0] for state in states),
-    })
+        state_nrmse.append(nrmse)
+        state_crps.append(crps)
+    out.update(
+        {
+            "id_common_state_nrmse": float(np.mean(state_nrmse)),
+            "id_common_state_crps": float(np.mean(state_crps)),
+            "id_eta_nrmse": _fixed_nrmse(eta_pred[test], eta_true[test]),
+            "id_eta_crps": _gaussian_crps(
+                eta_pred[test], eta_std[test], eta_true[test]
+            ),
+            "id_state_names": ",".join(state[0] for state in states),
+        }
+    )
     if case == "allen_cahn_unknown_eps2_sparse":
-        out.update({"eps2_hat": float(g["EPS2_learned"]), "eps2_std": float(g["EPS2_learned_std"])})
+        out.update(
+            {
+                "eps2_hat": float(g["EPS2_learned"]),
+                "eps2_std": float(g["EPS2_learned_std"]),
+            }
+        )
     if case.startswith("allen_cahn") and "mapper_result" in g:
         out["mapper_coefficient"] = float(
             np.asarray(g["mapper_result"].active_weights).reshape(-1)[0]
@@ -258,18 +294,24 @@ def _identification_metrics(case: str, g: Mapping[str, Any]) -> dict[str, Any]:
             np.asarray(g["mapper_result"].active_variances).reshape(-1)[0]
         )
     if case.startswith("burgers"):
-        out["mapper_coefficient"] = float(np.asarray(g["mapper_result"].active_weights).reshape(-1)[0])
+        out["mapper_coefficient"] = float(
+            np.asarray(g["mapper_result"].active_weights).reshape(-1)[0]
+        )
         out["mapper_coefficient_variance"] = float(
             np.asarray(g["mapper_result"].active_variances).reshape(-1)[0]
         )
         if "BURGERS_MAPPER_REFIT" in g:
             refit = g["BURGERS_MAPPER_REFIT"]
-            out.update({
-                "mapper_refit_smooth_threshold": float(refit.smooth_threshold),
-                "mapper_refit_n_selected": int(refit.n_selected),
-                "mapper_refit_selected_fraction": float(refit.selected_fraction),
-                "mapper_refit_weighted_residual_scale": float(refit.weighted_residual_scale),
-            })
+            out.update(
+                {
+                    "mapper_refit_smooth_threshold": float(refit.smooth_threshold),
+                    "mapper_refit_n_selected": int(refit.n_selected),
+                    "mapper_refit_selected_fraction": float(refit.selected_fraction),
+                    "mapper_refit_weighted_residual_scale": float(
+                        refit.weighted_residual_scale
+                    ),
+                }
+            )
         out["identification_posterior_samples"] = int(
             g.get("IDENTIFICATION_POSTERIOR_SAMPLES", 0)
         )
@@ -278,9 +320,15 @@ def _identification_metrics(case: str, g: Mapping[str, Any]) -> dict[str, Any]:
 
 def _contribution_summary(value: Any) -> dict[str, float]:
     arr = np.asarray(value, dtype=np.float64)
-    return {name: float(fn(arr)) for name, fn in (
-        ("min", np.min), ("median", np.median), ("mean", np.mean), ("max", np.max)
-    )}
+    return {
+        name: float(fn(arr))
+        for name, fn in (
+            ("min", np.min),
+            ("median", np.median),
+            ("mean", np.mean),
+            ("max", np.max),
+        )
+    }
 
 
 def _spatial_uncertainty(case: str, g: Mapping[str, Any]) -> dict[str, Any]:
@@ -306,10 +354,14 @@ def _spatial_uncertainty(case: str, g: Mapping[str, Any]) -> dict[str, Any]:
         weights = np.asarray(g["_physics_weights"], dtype=np.float64)
         sigma = np.sum(weights[:, :, None] ** 2 * cov[indices, :, 0, 0], axis=1)
         base = float(np.asarray(g["R"])[1, 1])
-        rows = {"pde_balance": {
-            "Sigma_spl": _contribution_summary(sigma),
-            "R_phys": _contribution_summary(base + gamma2 * operator[:, None] + sigma),
-        }}
+        rows = {
+            "pde_balance": {
+                "Sigma_spl": _contribution_summary(sigma),
+                "R_phys": _contribution_summary(
+                    base + gamma2 * operator[:, None] + sigma
+                ),
+            }
+        }
     else:
         import jax
         import jax.numpy as jnp
@@ -319,32 +371,57 @@ def _spatial_uncertainty(case: str, g: Mapping[str, Any]) -> dict[str, Any]:
         local_mean = mean[:, :, 0][indices].transpose(0, 2, 1)
         local_var = cov[:, :, 0, 0][indices].transpose(0, 2, 1)
         flat_mean, flat_var = local_mean.reshape(-1, 3), local_var.reshape(-1, 3)
-        central_weights = np.asarray(g.get("_ux_weights", g.get("_central_weights")), dtype=np.float64)
+        central_weights = np.asarray(
+            g.get("_ux_weights", g.get("_central_weights")), dtype=np.float64
+        )
         flat_weights = np.repeat(central_weights, mean.shape[1], axis=0)
-        product_var = np.asarray(jax.vmap(g["burgers_local_product_moments"])(
-            jnp.asarray(flat_mean), jax.vmap(jnp.diag)(jnp.asarray(flat_var)), jnp.asarray(flat_weights)
-        )[1]).reshape(mean.shape[0], mean.shape[1])
+        product_var = np.asarray(
+            jax.vmap(g["burgers_local_product_moments"])(
+                jnp.asarray(flat_mean),
+                jax.vmap(jnp.diag)(jnp.asarray(flat_var)),
+                jnp.asarray(flat_weights),
+            )[1]
+        ).reshape(mean.shape[0], mean.shape[1])
         if case == "burgers_dense":
-            ux_var = np.sum(central_weights[:, :, None] ** 2 * cov[indices, :, 0, 0], axis=1)
-            base_pde, base_ux = float(np.asarray(g["R"])[1, 1]), float(np.asarray(g["R"])[2, 2])
+            ux_var = np.sum(
+                central_weights[:, :, None] ** 2 * cov[indices, :, 0, 0], axis=1
+            )
+            base_pde, base_ux = (
+                float(np.asarray(g["R"])[1, 1]),
+                float(np.asarray(g["R"])[2, 2]),
+            )
         else:
             hl, hr = np.asarray(g["_dx_left_np"]), np.asarray(g["_dx_right_np"])
-            ux_moments = jax.vmap(lambda m, v, left, right: g["local_unscented_moments"](
-                m, jnp.diag(v), lambda values: g["_local_ux"](values, left, right)
-            ))(jnp.asarray(flat_mean), jnp.asarray(flat_var),
-               jnp.asarray(np.repeat(hl, mean.shape[1])), jnp.asarray(np.repeat(hr, mean.shape[1])))
+            ux_moments = jax.vmap(
+                lambda m, v, left, right: g["local_unscented_moments"](
+                    m, jnp.diag(v), lambda values: g["_local_ux"](values, left, right)
+                )
+            )(
+                jnp.asarray(flat_mean),
+                jnp.asarray(flat_var),
+                jnp.asarray(np.repeat(hl, mean.shape[1])),
+                jnp.asarray(np.repeat(hr, mean.shape[1])),
+            )
             ux_mean = np.asarray(ux_moments[0]).reshape(mean.shape[0], mean.shape[1])
             ux_var = np.asarray(ux_moments[1]).reshape(mean.shape[0], mean.shape[1])
             base_pde = float(g["_R_pde"])
-            base_ux = float(g["_R_ux_base"]) * (1.0 + (np.abs(ux_mean) / float(g["_ux_scale"])) ** 2)
+            base_ux = float(g["_R_ux_base"]) * (
+                1.0 + (np.abs(ux_mean) / float(g["_ux_scale"])) ** 2
+            )
         common_ux = gamma2 * operator[:, None]
         common_product = common_ux * (mean[:, :, 0] ** 2 + cov[:, :, 0, 0])
         rows = {
-            "pde_balance": {"R_phys": _contribution_summary(np.full_like(product_var, base_pde))},
-            "mapper_product": {"Sigma_spl": _contribution_summary(product_var),
-                               "gamma2_E_product": _contribution_summary(common_product)},
-            "ux": {"Sigma_spl": _contribution_summary(ux_var),
-                   "R_phys": _contribution_summary(base_ux + common_ux + ux_var)},
+            "pde_balance": {
+                "R_phys": _contribution_summary(np.full_like(product_var, base_pde))
+            },
+            "mapper_product": {
+                "Sigma_spl": _contribution_summary(product_var),
+                "gamma2_E_product": _contribution_summary(common_product),
+            },
+            "ux": {
+                "Sigma_spl": _contribution_summary(ux_var),
+                "R_phys": _contribution_summary(base_ux + common_ux + ux_var),
+            },
         }
     if case == "allen_cahn_known_eps2_sparse" and "_dxx_fit" in g:
         dxx_fit = g["_dxx_fit"]
@@ -394,19 +471,26 @@ def _source_nominal(problem: PrognosisProblem, source: Source) -> np.ndarray:
     if kind == "derived":
         fn = problem.derived_fns[str(key)]
         return np.asarray(
-            [fn(k, problem.trajectory[k], problem.c_mean) for k in range(len(problem.trajectory))],
+            [
+                fn(k, problem.trajectory[k], problem.c_mean)
+                for k in range(len(problem.trajectory))
+            ],
             dtype=np.float64,
         )
     raise ValueError(f"unknown source kind: {kind}")
 
 
-def _source_dplr(uq: Mapping[str, Any], source: Source) -> tuple[np.ndarray, np.ndarray]:
+def _source_dplr(
+    uq: Mapping[str, Any], source: Source
+) -> tuple[np.ndarray, np.ndarray]:
     kind, key = source
     if kind == "state_all":
         return np.asarray(uq["ut_mean_state"]), np.asarray(uq["std_state"])
     if kind == "state":
         idx = int(key)
-        return np.asarray(uq["ut_mean_state"])[:, idx], np.asarray(uq["std_state"])[:, idx]
+        return np.asarray(uq["ut_mean_state"])[:, idx], np.asarray(uq["std_state"])[
+            :, idx
+        ]
     name = str(key)
     return np.asarray(uq["mean_derived"][name]), np.asarray(uq["std_derived"][name])
 
@@ -438,10 +522,18 @@ def _mean_metric(values: Iterable[float]) -> float:
 class _StepProgress:
     """Count model time steps without counting every sigma point/particle."""
 
-    def __init__(self, fn: Callable, total: int, desc: str, disable: bool, position: int):
+    def __init__(
+        self, fn: Callable, total: int, desc: str, disable: bool, position: int
+    ):
         self.fn = fn
         self.last_k = -1
-        self.bar = tqdm(total=max(total - 1, 0), desc=desc, leave=False, disable=disable, position=position)
+        self.bar = tqdm(
+            total=max(total - 1, 0),
+            desc=desc,
+            leave=False,
+            disable=disable,
+            position=position,
+        )
 
     def __call__(self, k: int, z: Any, c: Any) -> Any:
         if int(k) > self.last_k:
@@ -453,12 +545,20 @@ class _StepProgress:
         self.bar.close()
 
 
-def _concat_particle_batches(parts: list[Mapping[str, Any]], nominal: Mapping[str, Any]) -> dict[str, Any]:
-    samples_state = np.concatenate([np.asarray(p["samples_state"]) for p in parts], axis=0)
-    samples_coeff = np.concatenate([np.asarray(p["samples_coeff"]) for p in parts], axis=0)
+def _concat_particle_batches(
+    parts: list[Mapping[str, Any]], nominal: Mapping[str, Any]
+) -> dict[str, Any]:
+    samples_state = np.concatenate(
+        [np.asarray(p["samples_state"]) for p in parts], axis=0
+    )
+    samples_coeff = np.concatenate(
+        [np.asarray(p["samples_coeff"]) for p in parts], axis=0
+    )
     names = nominal.get("samples_derived", {}).keys()
     samples_derived = {
-        name: np.concatenate([np.asarray(p["samples_derived"][name]) for p in parts], axis=0)
+        name: np.concatenate(
+            [np.asarray(p["samples_derived"][name]) for p in parts], axis=0
+        )
         for name in names
     }
     return {
@@ -469,8 +569,12 @@ def _concat_particle_batches(parts: list[Mapping[str, Any]], nominal: Mapping[st
         "mean_derived": nominal["mean_derived"],
         "ensemble_mean_state": np.mean(samples_state, axis=0),
         "std_state": np.std(samples_state, axis=0, ddof=1),
-        "ensemble_mean_derived": {k: np.mean(v, axis=0) for k, v in samples_derived.items()},
-        "std_derived": {k: np.std(v, axis=0, ddof=1) for k, v in samples_derived.items()},
+        "ensemble_mean_derived": {
+            k: np.mean(v, axis=0) for k, v in samples_derived.items()
+        },
+        "std_derived": {
+            k: np.std(v, axis=0, ddof=1) for k, v in samples_derived.items()
+        },
     }
 
 
@@ -484,7 +588,10 @@ def particle_rollout_batched(
 ) -> dict[str, Any]:
     from codyna.model.inferrer import particle_rollout_prognosis
 
-    sizes = [min(batch_size, n_particles - start) for start in range(0, n_particles, batch_size)]
+    sizes = [
+        min(batch_size, n_particles - start)
+        for start in range(0, n_particles, batch_size)
+    ]
     seed_sequence = np.random.SeedSequence(int(seed)).spawn(len(sizes))
     parts: list[Mapping[str, Any]] = []
     nominal: Mapping[str, Any] | None = None
@@ -541,23 +648,33 @@ def evaluate_problem(
     from codyna.model.inferrer import crps_ensemble, crps_gaussian, dplr_ut_uq
 
     problem.validate()
-    nominal = {name: _source_nominal(problem, src) for name, src in problem.state_sources.items()}
+    nominal = {
+        name: _source_nominal(problem, src)
+        for name, src in problem.state_sources.items()
+    }
     diagnostic_nominal = {
-        name: _source_nominal(problem, src) for name, src in problem.diagnostic_sources.items()
+        name: _source_nominal(problem, src)
+        for name, src in problem.diagnostic_sources.items()
     }
     eta_nominal = _source_nominal(problem, problem.eta_source)
     nominal_state_nrmse = _mean_metric(
         _fixed_nrmse(nominal[name], problem.truth[name], problem.scales[name])
         for name in problem.state_sources
     )
-    nominal_eta_nrmse = _fixed_nrmse(eta_nominal, problem.truth["eta"], problem.eta_scale)
+    nominal_eta_nrmse = _fixed_nrmse(
+        eta_nominal, problem.truth["eta"], problem.eta_scale
+    )
     nominal_diagnostic_nrmse = {
         name: _fixed_nrmse(values, problem.truth[name], problem.scales[name])
         for name, values in diagnostic_nominal.items()
     }
 
     dplr_step = _StepProgress(
-        problem.step_fn, len(problem.trajectory), f"{problem.case}: DPLR-UT time", quiet, 3
+        problem.step_fn,
+        len(problem.trajectory),
+        f"{problem.case}: DPLR-UT time",
+        quiet,
+        3,
     )
     t0 = time.perf_counter()
     try:
@@ -623,7 +740,9 @@ def evaluate_problem(
 
     if figure_artifact_path is not None:
         if identification_figure_fields is None or figure_axes is None:
-            raise ValueError("figure artifact output requires identification fields and (x, t) axes")
+            raise ValueError(
+                "figure artifact output requires identification fields and (x, t) axes"
+            )
         from corrected_pde_figures import prognosis_figure_fields, write_figure_artifact
 
         write_figure_artifact(
@@ -741,8 +860,12 @@ def _learned_spatial_q(g: Mapping[str, Any]) -> np.ndarray:
     # overflow even when the posterior bulk is well behaved.  Identification
     # already uses posterior medians for these parameters; prognosis must use
     # the same robust summary.
-    lmbda = float(np.median(np.asarray(samples["lambda_samples"], dtype=np.float64)[:, 0]))
-    sigma = float(np.median(np.asarray(samples["sigma_samples"], dtype=np.float64)[:, 0]))
+    lmbda = float(
+        np.median(np.asarray(samples["lambda_samples"], dtype=np.float64)[:, 0])
+    )
+    sigma = float(
+        np.median(np.asarray(samples["sigma_samples"], dtype=np.float64)[:, 0])
+    )
     if not np.isfinite(lmbda) or lmbda <= 0.0:
         raise FloatingPointError(f"invalid posterior-median lambda: {lmbda}")
     if not np.isfinite(sigma) or sigma < 0.0:
@@ -756,7 +879,9 @@ def _learned_spatial_q(g: Mapping[str, Any]) -> np.ndarray:
     return np.asarray(dense, dtype=np.float64)
 
 
-def _dupont_problem(case: str, g: Mapping[str, Any], unknown_mu: bool) -> PrognosisProblem:
+def _dupont_problem(
+    case: str, g: Mapping[str, Any], unknown_mu: bool
+) -> PrognosisProblem:
     import jax.numpy as jnp
 
     truth = np.asarray(g["prog_truth_keep"], dtype=np.float64)
@@ -777,7 +902,9 @@ def _dupont_problem(case: str, g: Mapping[str, Any], unknown_mu: bool) -> Progno
         def accel(k: int, z: Any, c: Any) -> Any:
             qdot = z[1]
             B = c[0]
-            s = jnp.where(jnp.abs(qdot) > 1e-7, jnp.sign(qdot), jnp.sign(tau[k] - B * qdot))
+            s = jnp.where(
+                jnp.abs(qdot) > 1e-7, jnp.sign(qdot), jnp.sign(tau[k] - B * qdot)
+            )
             s = jnp.where(s == 0.0, 1.0, s)
             return (tau[k] - B * qdot - mu * D * s) / (A + mu * C * s)
 
@@ -786,23 +913,44 @@ def _dupont_problem(case: str, g: Mapping[str, Any], unknown_mu: bool) -> Progno
 
         def step_fn(k: int, z: Any, c: Any) -> Any:
             h = dt
-            k1 = rhs(k, z, c); k2 = rhs(k, z + 0.5 * h * k1, c)
-            k3 = rhs(k, z + 0.5 * h * k2, c); k4 = rhs(min(k + 1, len(tau) - 1), z + h * k3, c)
-            return z + h * (k1 + 2*k2 + 2*k3 + k4) / 6.0
+            k1 = rhs(k, z, c)
+            k2 = rhs(k, z + 0.5 * h * k1, c)
+            k3 = rhs(k, z + 0.5 * h * k2, c)
+            k4 = rhs(min(k + 1, len(tau) - 1), z + h * k3, c)
+            return z + h * (k1 + 2 * k2 + 2 * k3 + k4) / 6.0
 
         derived = {
             "qddot": accel,
             "eta": lambda k, z, c: c[0] * z[1],
         }
     id_truth = np.asarray(g.get("truth_id", truth), dtype=np.float64)
-    scales = {name: _safe_scale(id_truth[:, i]) for i, name in enumerate(("q", "qdot", "qddot"))}
+    scales = {
+        name: _safe_scale(id_truth[:, i])
+        for i, name in enumerate(("q", "qdot", "qddot"))
+    }
     return PrognosisProblem(
-        case=case, trajectory=trajectory,
-        truth={"q": truth[:, 0], "qdot": truth[:, 1], "qddot": truth[:, 2], "eta": truth[:, 3]},
-        state_sources={"q": ("state", 0), "qdot": ("state", 1), "qddot": ("derived", "qddot")},
-        eta_source=("derived", "eta"), c_mean=c_mean, Sigma_c=Sigma,
-        P0_z=np.zeros((2, 2)), Q_z=np.zeros((2, 2)), step_fn=step_fn, derived_fns=derived,
-        scales=scales, eta_scale=_safe_scale(id_truth[:, 3]),
+        case=case,
+        trajectory=trajectory,
+        truth={
+            "q": truth[:, 0],
+            "qdot": truth[:, 1],
+            "qddot": truth[:, 2],
+            "eta": truth[:, 3],
+        },
+        state_sources={
+            "q": ("state", 0),
+            "qdot": ("state", 1),
+            "qddot": ("derived", "qddot"),
+        },
+        eta_source=("derived", "eta"),
+        c_mean=c_mean,
+        Sigma_c=Sigma,
+        P0_z=np.zeros((2, 2)),
+        Q_z=np.zeros((2, 2)),
+        step_fn=step_fn,
+        derived_fns=derived,
+        scales=scales,
+        eta_scale=_safe_scale(id_truth[:, 3]),
         max_var=4.0 * float(np.var(trajectory)),
     )
 
@@ -810,8 +958,10 @@ def _dupont_problem(case: str, g: Mapping[str, Any], unknown_mu: bool) -> Progno
 def _fhn_problem(g: Mapping[str, Any]) -> PrognosisProblem:
     trajectory = np.column_stack([g["v_virtual"], g["w_virtual"]])
     truth = {
-        "v": np.asarray(g["prog_v"]), "vdot": np.asarray(g["prog_v_dot"]),
-        "w": np.asarray(g["prog_w"]), "wdot": np.asarray(g["prog_w_dot"]),
+        "v": np.asarray(g["prog_v"]),
+        "vdot": np.asarray(g["prog_v_dot"]),
+        "w": np.asarray(g["prog_w"]),
+        "wdot": np.asarray(g["prog_w_dot"]),
         "eta": np.asarray(g["prog_eta"]),
     }
     id_scale_sources = {
@@ -822,16 +972,35 @@ def _fhn_problem(g: Mapping[str, Any]) -> PrognosisProblem:
     }
     scales = {name: _safe_scale(values) for name, values in id_scale_sources.items()}
     return PrognosisProblem(
-        case="fitzhugh_nagumo", trajectory=trajectory, truth=truth,
-        state_sources={"v": ("state", 0), "vdot": ("derived", "vdot"), "w": ("state", 1), "wdot": ("derived", "wdot")},
-        eta_source=("derived", "eta"), c_mean=g["theta_mean_fhn"], Sigma_c=g["Sigma_theta_fhn"],
-        P0_z=np.zeros((2, 2)), Q_z=g["Q_z_ut"], step_fn=g["fhn_step_ut"],
-        derived_fns={"eta": g["f_eta_ut"], "vdot": g["f_vdot_ut"], "wdot": g["f_wdot_ut"]},
-        scales=scales, eta_scale=_safe_scale(g.get("id_eta", truth["eta"])), max_var=g.get("_max_var"),
+        case="fitzhugh_nagumo",
+        trajectory=trajectory,
+        truth=truth,
+        state_sources={
+            "v": ("state", 0),
+            "vdot": ("derived", "vdot"),
+            "w": ("state", 1),
+            "wdot": ("derived", "wdot"),
+        },
+        eta_source=("derived", "eta"),
+        c_mean=g["theta_mean_fhn"],
+        Sigma_c=g["Sigma_theta_fhn"],
+        P0_z=np.zeros((2, 2)),
+        Q_z=g["Q_z_ut"],
+        step_fn=g["fhn_step_ut"],
+        derived_fns={
+            "eta": g["f_eta_ut"],
+            "vdot": g["f_vdot_ut"],
+            "wdot": g["f_wdot_ut"],
+        },
+        scales=scales,
+        eta_scale=_safe_scale(g.get("id_eta", truth["eta"])),
+        max_var=g.get("_max_var"),
     )
 
 
-def _allen_cahn_problem(case: str, g: Mapping[str, Any], unknown_eps2: bool) -> PrognosisProblem:
+def _allen_cahn_problem(
+    case: str, g: Mapping[str, Any], unknown_eps2: bool
+) -> PrognosisProblem:
     import jax.numpy as jnp
 
     prog_u = np.asarray(g["prog_u"], dtype=np.float64)
@@ -843,7 +1012,9 @@ def _allen_cahn_problem(case: str, g: Mapping[str, Any], unknown_eps2: bool) -> 
     exps = jnp.asarray(exps_np, dtype=jnp.float64)
     if unknown_eps2:
         eps2 = float(g["EPS2_learned"])
-        eps2_var = float(np.asarray(mapper.known_Sigma, dtype=np.float64).reshape(-1)[0])
+        eps2_var = float(
+            np.asarray(mapper.known_Sigma, dtype=np.float64).reshape(-1)[0]
+        )
         if not np.isfinite(eps2) or eps2 <= 0.0:
             raise ValueError(f"learned Allen-Cahn eps2 must be positive, got {eps2}")
         c_mean = np.concatenate([[eps2], weights])
@@ -882,9 +1053,11 @@ def _allen_cahn_problem(case: str, g: Mapping[str, Any], unknown_eps2: bool) -> 
     def step_fn(k: int, u: Any, theta: Any) -> Any:
         # The paper propagates coefficient sigma points and MC particles with RK4.
         h = dt
-        k1 = rhs(k, u, theta); k2 = rhs(k, u + 0.5*h*k1, theta)
-        k3 = rhs(k, u + 0.5*h*k2, theta); k4 = rhs(min(k + 1, forcing.shape[1] - 1), u + h*k3, theta)
-        return u + h * (k1 + 2*k2 + 2*k3 + k4) / 6.0
+        k1 = rhs(k, u, theta)
+        k2 = rhs(k, u + 0.5 * h * k1, theta)
+        k3 = rhs(k, u + 0.5 * h * k2, theta)
+        k4 = rhs(min(k + 1, forcing.shape[1] - 1), u + h * k3, theta)
+        return u + h * (k1 + 2 * k2 + 2 * k3 + k4) / 6.0
 
     # Paper mean rollout: Crank--Nicolson diffusion and forward-Euler
     # reaction/forcing, exactly matching the dataset's Fourier IMEX scheme.
@@ -906,11 +1079,20 @@ def _allen_cahn_problem(case: str, g: Mapping[str, Any], unknown_eps2: bool) -> 
     Q_z = np.zeros((trajectory.shape[1], trajectory.shape[1]), dtype=np.float64)
     prognosis_integrator = "imex-cn-fe-mean__rk4-uq"
     return PrognosisProblem(
-        case=case, trajectory=trajectory, truth={"u": prog_u.T, "eta": prog_eta.T},
-        state_sources={"u": ("state_all", None)}, eta_source=("derived", "eta"),
-        c_mean=c_mean, Sigma_c=Sigma, P0_z=np.zeros((trajectory.shape[1],) * 2), Q_z=Q_z,
-        step_fn=step_fn, derived_fns={"eta": eta_fn}, scales={"u": _safe_scale(g.get("id_u", prog_u))},
-        eta_scale=_safe_scale(g.get("id_eta", prog_eta)), rank=None,
+        case=case,
+        trajectory=trajectory,
+        truth={"u": prog_u.T, "eta": prog_eta.T},
+        state_sources={"u": ("state_all", None)},
+        eta_source=("derived", "eta"),
+        c_mean=c_mean,
+        Sigma_c=Sigma,
+        P0_z=np.zeros((trajectory.shape[1],) * 2),
+        Q_z=Q_z,
+        step_fn=step_fn,
+        derived_fns={"eta": eta_fn},
+        scales={"u": _safe_scale(g.get("id_u", prog_u))},
+        eta_scale=_safe_scale(g.get("id_eta", prog_eta)),
+        rank=None,
         max_var=None,
         metadata={
             "coefficient_parameterization": coefficient_parameterization,
@@ -1003,15 +1185,24 @@ def _burgers_problem(case: str, g: Mapping[str, Any], sparse: bool) -> Prognosis
         truth["ux"] = np.asarray(g["prog_ux"], dtype=np.float64).T
         diagnostics["ux"] = ("derived", "ux")
     return PrognosisProblem(
-        case=case, trajectory=trajectory, truth=truth, state_sources=sources,
+        case=case,
+        trajectory=trajectory,
+        truth=truth,
+        state_sources=sources,
         diagnostic_sources=diagnostics,
-        eta_source=("derived", "eta"), c_mean=c_mean, Sigma_c=Sigma,
-        P0_z=np.zeros((trajectory.shape[1],) * 2), Q_z=Q_z, step_fn=step_fn, derived_fns=derived,
+        eta_source=("derived", "eta"),
+        c_mean=c_mean,
+        Sigma_c=Sigma,
+        P0_z=np.zeros((trajectory.shape[1],) * 2),
+        Q_z=Q_z,
+        step_fn=step_fn,
+        derived_fns=derived,
         scales={
             name: _safe_scale(g.get("id_u" if name == "u" else "id_ux", truth[name]))
             for name in (*sources, *diagnostics)
         },
-        eta_scale=_safe_scale(g.get("id_eta", prog_eta)), rank=None,
+        eta_scale=_safe_scale(g.get("id_eta", prog_eta)),
+        rank=None,
         max_var=4.0 * float(np.var(trajectory)),
         metadata={
             "recovered_flux_coefficient": flux_coeff,
@@ -1025,19 +1216,29 @@ def _burgers_problem(case: str, g: Mapping[str, Any], sparse: bool) -> Prognosis
                 g.get("IDENTIFICATION_POSTERIOR_SAMPLES", 0)
             ),
             "mapper_coefficient_variance": flux_variance,
-            **({} if mapper_refit is None else {
-                "mapper_refit_smooth_threshold": float(mapper_refit.smooth_threshold),
-                "mapper_refit_n_selected": int(mapper_refit.n_selected),
-                "mapper_refit_selected_fraction": float(mapper_refit.selected_fraction),
-                "mapper_refit_weighted_residual_scale": float(
-                    mapper_refit.weighted_residual_scale
-                ),
-            }),
+            **(
+                {}
+                if mapper_refit is None
+                else {
+                    "mapper_refit_smooth_threshold": float(
+                        mapper_refit.smooth_threshold
+                    ),
+                    "mapper_refit_n_selected": int(mapper_refit.n_selected),
+                    "mapper_refit_selected_fraction": float(
+                        mapper_refit.selected_fraction
+                    ),
+                    "mapper_refit_weighted_residual_scale": float(
+                        mapper_refit.weighted_residual_scale
+                    ),
+                }
+            ),
         },
     )
 
 
-def problem_from_pipeline_namespace(case: str, g: Mapping[str, Any]) -> PrognosisProblem:
+def problem_from_pipeline_namespace(
+    case: str, g: Mapping[str, Any]
+) -> PrognosisProblem:
     if case == "dupont_known_mu":
         return _dupont_problem(case, g, False)
     if case == "dupont_unknown_mu":
@@ -1106,19 +1307,29 @@ def execute_case_seed(
     pipeline = CASE_PIPELINES[case]
     if not pipeline.exists():
         raise FileNotFoundError(f"missing raw Python case pipeline: {pipeline}")
-    stage_bar = tqdm(total=3, desc=f"{case}/seed{seed}: Python stages", leave=False, disable=quiet, position=2)
+    stage_bar = tqdm(
+        total=3,
+        desc=f"{case}/seed{seed}: Python stages",
+        leave=False,
+        disable=quiet,
+        position=2,
+    )
     started = time.perf_counter()
     previous_seed = os.environ.get("CODYNA_PROGNOSIS_SEED")
     previous_plot_dir = os.environ.get("CODYNA_PROGNOSIS_PLOT_DIR")
     os.environ["CODYNA_PROGNOSIS_SEED"] = str(seed)
-    os.environ["CODYNA_PROGNOSIS_PLOT_DIR"] = str(output_path.parent.parent / "plots" / case / f"seed{seed}")
+    os.environ["CODYNA_PROGNOSIS_PLOT_DIR"] = str(
+        output_path.parent.parent / "plots" / case / f"seed{seed}"
+    )
     random.seed(seed)
     np.random.seed(seed)
     try:
         stage_bar.set_postfix_str("identification + mapping")
         with _defer_pipeline_plots():
             namespace = runpy.run_path(
-                str(pipeline), init_globals={"seed": seed}, run_name=f"__codyna_{case}_seed{seed}__"
+                str(pipeline),
+                init_globals={"seed": seed},
+                run_name=f"__codyna_{case}_seed{seed}__",
             )
         identification = _identification_metrics(case, namespace)
         spatial_uncertainty = _spatial_uncertainty(case, namespace)
@@ -1132,12 +1343,18 @@ def execute_case_seed(
         figure_axes = None
         # Figures 6--9 use the declared representative seed 0.  Persisting
         # every particle/field result for all five seeds is unnecessary.
-        if int(seed) == 0 and case in ("allen_cahn_unknown_eps2_sparse", "burgers_sparse"):
+        if int(seed) == 0 and case in (
+            "allen_cahn_unknown_eps2_sparse",
+            "burgers_sparse",
+        ):
             from corrected_pde_figures import identification_figure_fields
 
             artifact_root = output_path.parent.parent
             figure_artifact = (
-                artifact_root / "field_artifacts" / "checkpoints" / f"{case}__seed{seed}.npz"
+                artifact_root
+                / "field_artifacts"
+                / "checkpoints"
+                / f"{case}__seed{seed}.npz"
             )
             identification_fields = identification_figure_fields(case, namespace)
             figure_axes = (namespace["x_vec"], namespace["t_vec"])
@@ -1162,7 +1379,9 @@ def execute_case_seed(
             os.environ.pop("CODYNA_PROGNOSIS_PLOT_DIR", None)
         else:
             os.environ["CODYNA_PROGNOSIS_PLOT_DIR"] = previous_plot_dir
-    fit_seconds = time.perf_counter() - started - sum(float(r["rollout_seconds"]) for r in rows)
+    fit_seconds = (
+        time.perf_counter() - started - sum(float(r["rollout_seconds"]) for r in rows)
+    )
     provenance = {
         "experiment_schema_version": EXPERIMENT_SCHEMA_VERSION,
         "mc_schema_version": MC_SCHEMA_VERSION,
@@ -1181,8 +1400,13 @@ def execute_case_seed(
         if spatial_uncertainty.get("applicable"):
             row["kernel_length_scale"] = spatial_uncertainty["kernel_length_scale"]
             row["gamma2"] = spatial_uncertainty["gamma2"]
-            for key in ("spatial_operator", "fourier_modes", "fourier_regularization",
-                        "fourier_gcv", "fourier_effective_df"):
+            for key in (
+                "spatial_operator",
+                "fourier_modes",
+                "fourier_regularization",
+                "fourier_gcv",
+                "fourier_effective_df",
+            ):
                 if key in spatial_uncertainty:
                     row[key] = spatial_uncertainty[key]
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1190,23 +1414,34 @@ def execute_case_seed(
     artifact_root = output_path.parent.parent
     id_dir = artifact_root / "identification" / "checkpoints"
     uq_dir = artifact_root / "spatial_uncertainty" / "checkpoints"
-    id_dir.mkdir(parents=True, exist_ok=True); uq_dir.mkdir(parents=True, exist_ok=True)
+    id_dir.mkdir(parents=True, exist_ok=True)
+    uq_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{case}__seed{seed}.json"
-    (id_dir / stem).write_text(json.dumps({
-        "schema_version": EXPERIMENT_SCHEMA_VERSION,
-        "case": case,
-        "seed": seed,
-        "pipeline_sha256": provenance["pipeline_sha256"],
-        "implementation_sha256": provenance["implementation_sha256"],
-        **identification,
-    }, indent=2))
-    (uq_dir / stem).write_text(json.dumps({
-        "case": case,
-        "seed": seed,
-        "pipeline_sha256": provenance["pipeline_sha256"],
-        "implementation_sha256": provenance["implementation_sha256"],
-        **spatial_uncertainty,
-    }, indent=2))
+    (id_dir / stem).write_text(
+        json.dumps(
+            {
+                "schema_version": EXPERIMENT_SCHEMA_VERSION,
+                "case": case,
+                "seed": seed,
+                "pipeline_sha256": provenance["pipeline_sha256"],
+                "implementation_sha256": provenance["implementation_sha256"],
+                **identification,
+            },
+            indent=2,
+        )
+    )
+    (uq_dir / stem).write_text(
+        json.dumps(
+            {
+                "case": case,
+                "seed": seed,
+                "pipeline_sha256": provenance["pipeline_sha256"],
+                "implementation_sha256": provenance["implementation_sha256"],
+                **spatial_uncertainty,
+            },
+            indent=2,
+        )
+    )
     if figure_artifact is not None and int(seed) == 0:
         from corrected_pde_figures import plot_figure_artifact
 
@@ -1219,7 +1454,8 @@ def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
     keys = sorted({key for row in rows for key in row})
     with path.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=keys)
-        writer.writeheader(); writer.writerows(rows)
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def _flatten_mapping(value: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
@@ -1233,17 +1469,37 @@ def _flatten_mapping(value: Mapping[str, Any], prefix: str = "") -> dict[str, An
     return out
 
 
-def _summary_rows(rows: list[dict[str, Any]], quiet: bool = False) -> list[dict[str, Any]]:
-    core_metrics = ("state_nrmse", "eta_nrmse", "state_crps", "eta_crps", "fit_seconds", "rollout_seconds")
+def _summary_rows(
+    rows: list[dict[str, Any]], quiet: bool = False
+) -> list[dict[str, Any]]:
+    core_metrics = (
+        "state_nrmse",
+        "eta_nrmse",
+        "state_crps",
+        "eta_crps",
+        "fit_seconds",
+        "rollout_seconds",
+    )
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in rows:
         groups.setdefault((row["case"], row["method"]), []).append(row)
     out = []
-    progress = tqdm(groups.items(), desc="Aggregate case/method summaries", leave=False, disable=quiet)
+    progress = tqdm(
+        groups.items(),
+        desc="Aggregate case/method summaries",
+        leave=False,
+        disable=quiet,
+    )
     for (case, method), group in progress:
-        summary = {"case": case, "setting": CASE_LABELS[case], "method": method, "n_seeds": len(group)}
+        summary = {
+            "case": case,
+            "setting": CASE_LABELS[case],
+            "method": method,
+            "n_seeds": len(group),
+        }
         diagnostic_metrics = sorted(
-            key for key in set.intersection(*(set(row) for row in group))
+            key
+            for key in set.intersection(*(set(row) for row in group))
             if key not in core_metrics
             and (key.endswith("_nrmse") or key.endswith("_crps"))
         )
@@ -1251,7 +1507,9 @@ def _summary_rows(rows: list[dict[str, Any]], quiet: bool = False) -> list[dict[
         for metric in metrics:
             values = np.asarray([float(r[metric]) for r in group], dtype=np.float64)
             summary[f"{metric}_mean"] = float(np.mean(values))
-            summary[f"{metric}_std"] = float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
+            summary[f"{metric}_std"] = (
+                float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
+            )
         out.append(summary)
     return out
 
@@ -1259,13 +1517,17 @@ def _summary_rows(rows: list[dict[str, Any]], quiet: bool = False) -> list[dict[
 def _write_latex(path: Path, summary: list[dict[str, Any]]) -> None:
     def fmt(row: Mapping[str, Any], metric: str) -> str:
         return f"{row[metric + '_mean']:.4g} $\\pm$ {row[metric + '_std']:.3g}"
+
     lines = [
-        r"\begin{tabular}{llccccc}", r"\toprule",
+        r"\begin{tabular}{llccccc}",
+        r"\toprule",
         r"Setting & Method & $\eta$ NRMSE & State NRMSE & State CRPS & $\eta$ CRPS & Rollout (s) \\",
         r"\midrule",
     ]
     for row in summary:
-        label = str(row["setting"]).replace("—", "--").replace("eps2", r"$\varepsilon^2$")
+        label = (
+            str(row["setting"]).replace("—", "--").replace("eps2", r"$\varepsilon^2$")
+        )
         lines.append(
             f"{label} & {row['method']} & {fmt(row, 'eta_nrmse')} & {fmt(row, 'state_nrmse')} & "
             f"{fmt(row, 'state_crps')} & {fmt(row, 'eta_crps')} & {fmt(row, 'rollout_seconds')} \\\\"
@@ -1288,12 +1550,19 @@ def _print_case_summary(summary: list[dict[str, Any]], case: str) -> None:
     headers = ("Method", "Seeds", "State NRMSE", "eta NRMSE", "State CRPS", "eta CRPS")
     body = [
         (
-            str(row["method"]), str(row["n_seeds"]), value(row, "state_nrmse"),
-            value(row, "eta_nrmse"), value(row, "state_crps"), value(row, "eta_crps"),
+            str(row["method"]),
+            str(row["n_seeds"]),
+            value(row, "state_nrmse"),
+            value(row, "eta_nrmse"),
+            value(row, "state_crps"),
+            value(row, "eta_crps"),
         )
         for row in case_rows
     ]
-    widths = [max(len(headers[i]), *(len(row[i]) for row in body)) for i in range(len(headers))]
+    widths = [
+        max(len(headers[i]), *(len(row[i]) for row in body))
+        for i in range(len(headers))
+    ]
     tqdm.write(f"\n{CASE_LABELS[case]} — paired prognosis summary")
     tqdm.write("  ".join(headers[i].ljust(widths[i]) for i in range(len(headers))))
     tqdm.write("  ".join("-" * widths[i] for i in range(len(headers))))
@@ -1306,7 +1575,9 @@ def _print_seed_rows(rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
     tqdm.write(f"\n{rows[0]['setting']} — seed {rows[0]['seed']} paired result")
-    tqdm.write(f"{'Method':<29} {'State NRMSE':>12} {'eta NRMSE':>12} {'State CRPS':>12} {'eta CRPS':>12}")
+    tqdm.write(
+        f"{'Method':<29} {'State NRMSE':>12} {'eta NRMSE':>12} {'State CRPS':>12} {'eta CRPS':>12}"
+    )
     tqdm.write(f"{'-' * 29} {'-' * 12} {'-' * 12} {'-' * 12} {'-' * 12}")
     for row in rows:
         tqdm.write(
@@ -1314,11 +1585,15 @@ def _print_seed_rows(rows: list[dict[str, Any]]) -> None:
             f"{float(row['eta_nrmse']):>12.5g} {float(row['state_crps']):>12.5g} "
             f"{float(row['eta_crps']):>12.5g}"
         )
-    diagnostic_names = [name for name in str(rows[0].get("diagnostic_names", "")).split(",") if name]
+    diagnostic_names = [
+        name for name in str(rows[0].get("diagnostic_names", "")).split(",") if name
+    ]
     for name in diagnostic_names:
         tqdm.write(f"  Diagnostic {name} NRMSE: {float(rows[0][name + '_nrmse']):.5g}")
         for row in rows:
-            tqdm.write(f"    {row['method']}: {name} CRPS={float(row[name + '_crps']):.5g}")
+            tqdm.write(
+                f"    {row['method']}: {name} CRPS={float(row[name + '_crps']):.5g}"
+            )
 
 
 def _write_summary_plots(
@@ -1342,13 +1617,17 @@ def _write_summary_plots(
         ("rollout_seconds", "Rollout time (s)", "rollout_time_comparison"),
     )
     methods = list(dict.fromkeys(str(row["method"]) for row in summary))
-    cases = [case for case in PAPER_CASES if any(row["case"] == case for row in summary)]
+    cases = [
+        case for case in PAPER_CASES if any(row["case"] == case for row in summary)
+    ]
     lookup = {(row["case"], row["method"]): row for row in summary}
     x = np.arange(len(cases), dtype=float)
     width = 0.8 / max(len(methods), 1)
     colors = ("#3366AA", "#DD7E00", "#449944", "#AA4499")
     written: list[Path] = []
-    progress = tqdm(metrics, desc="Write final paired plots", leave=False, disable=quiet)
+    progress = tqdm(
+        metrics, desc="Write final paired plots", leave=False, disable=quiet
+    )
     for metric, ylabel, stem in progress:
         fig, ax = plt.subplots(figsize=(max(9.0, 1.5 * len(cases)), 5.2))
         for method_index, method in enumerate(methods):
@@ -1356,8 +1635,14 @@ def _write_summary_plots(
             stds = [float(lookup[(case, method)][f"{metric}_std"]) for case in cases]
             offset = (method_index - (len(methods) - 1) / 2.0) * width
             ax.bar(
-                x + offset, means, width=width, yerr=stds, capsize=3,
-                label=method, color=colors[method_index % len(colors)], alpha=0.9,
+                x + offset,
+                means,
+                width=width,
+                yerr=stds,
+                capsize=3,
+                label=method,
+                color=colors[method_index % len(colors)],
+                alpha=0.9,
             )
         ax.set_ylabel(ylabel)
         ax.set_xticks(x, [CASE_LABELS[case] for case in cases], rotation=28, ha="right")
@@ -1384,7 +1669,9 @@ def collect_results(
         if checkpoint_rows:
             case = str(checkpoint_rows[0].get("case", ""))
             particles = int(checkpoint_rows[0].get("n_particles", -1))
-            if case in PAPER_CASES and not _checkpoint_is_compatible(case, path, particles):
+            if case in PAPER_CASES and not _checkpoint_is_compatible(
+                case, path, particles
+            ):
                 continue
         rows.extend(checkpoint_rows)
     rows.sort(key=lambda r: (PAPER_CASES.index(r["case"]), int(r["seed"]), r["method"]))
@@ -1396,42 +1683,71 @@ def collect_results(
     for row in rows:
         if row["method"] != "CoDyna DPLR-UT" or "id_common_state_nrmse" not in row:
             continue
-        identification_rows.append({
-            key: value for key, value in row.items()
-            if key in ("case", "setting", "seed") or key.startswith("id_")
-            or key in ("eps2_hat", "eps2_std") or key.startswith("mapper_")
-        })
+        identification_rows.append(
+            {
+                key: value
+                for key, value in row.items()
+                if key in ("case", "setting", "seed")
+                or key.startswith("id_")
+                or key in ("eps2_hat", "eps2_std")
+                or key.startswith("mapper_")
+            }
+        )
     _write_csv(results_dir / "identification_codyna_per_seed.csv", identification_rows)
     identification_summary = []
     for case in dict.fromkeys(str(row["case"]) for row in identification_rows):
         group = [row for row in identification_rows if row["case"] == case]
-        item: dict[str, Any] = {"case": case, "setting": CASE_LABELS[case], "n_seeds": len(group)}
-        numeric = sorted(set.intersection(*(set(row) for row in group)) - {"case", "setting", "seed", "id_state_names"})
+        item: dict[str, Any] = {
+            "case": case,
+            "setting": CASE_LABELS[case],
+            "n_seeds": len(group),
+        }
+        numeric = sorted(
+            set.intersection(*(set(row) for row in group))
+            - {"case", "setting", "seed", "id_state_names"}
+        )
         for key in numeric:
             values = np.asarray([float(row[key]) for row in group])
             item[f"{key}_mean"] = float(np.mean(values))
-            item[f"{key}_std"] = float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
+            item[f"{key}_std"] = (
+                float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
+            )
         identification_summary.append(item)
-    _write_csv(results_dir / "identification_codyna_summary.csv", identification_summary)
+    _write_csv(
+        results_dir / "identification_codyna_summary.csv", identification_summary
+    )
     uncertainty_rows = []
-    for path in sorted((results_dir / "spatial_uncertainty" / "checkpoints").glob("*.json")):
+    for path in sorted(
+        (results_dir / "spatial_uncertainty" / "checkpoints").glob("*.json")
+    ):
         uncertainty_rows.append(_flatten_mapping(json.loads(path.read_text())))
     _write_csv(results_dir / "spatial_uncertainty_per_seed.csv", uncertainty_rows)
     uncertainty_summary = []
     for case in dict.fromkeys(str(row["case"]) for row in uncertainty_rows):
         group = [row for row in uncertainty_rows if row["case"] == case]
-        item: dict[str, Any] = {"case": case, "setting": CASE_LABELS[case], "n_seeds": len(group),
-                                "applicable": bool(group[0]["applicable"])}
+        item: dict[str, Any] = {
+            "case": case,
+            "setting": CASE_LABELS[case],
+            "n_seeds": len(group),
+            "applicable": bool(group[0]["applicable"]),
+        }
         if item["applicable"]:
             common = set.intersection(*(set(row) for row in group)) - {
-                "case", "seed", "applicable", "covariance_source", "schema_version",
-                "pipeline_sha256", "implementation_sha256",
+                "case",
+                "seed",
+                "applicable",
+                "covariance_source",
+                "schema_version",
+                "pipeline_sha256",
+                "implementation_sha256",
             }
             for key in sorted(common):
                 if isinstance(group[0][key], (int, float)):
                     values = np.asarray([float(row[key]) for row in group])
                     item[f"{key}_mean"] = float(np.mean(values))
-                    item[f"{key}_std"] = float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
+                    item[f"{key}_std"] = (
+                        float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
+                    )
         else:
             item["reason"] = group[0].get("reason", "not applicable")
         uncertainty_summary.append(item)
@@ -1452,11 +1768,14 @@ def _checkpoint_is_compatible(
         rows = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError):
         return False
-    if len(rows) != 2 or any(int(row.get("n_particles", -1)) != int(n_particles) for row in rows):
+    if len(rows) != 2 or any(
+        int(row.get("n_particles", -1)) != int(n_particles) for row in rows
+    ):
         return False
     if case in CORRECTED_PDE_CASES:
         if {row.get("method") for row in rows} != {
-            "CoDyna DPLR-UT", f"CoDyna Particle MC ({n_particles})"
+            "CoDyna DPLR-UT",
+            f"CoDyna Particle MC ({n_particles})",
         }:
             return False
         expected_pipeline = _pipeline_sha256(case)
@@ -1467,8 +1786,14 @@ def _checkpoint_is_compatible(
             or int(row.get("mc_schema_version", -1)) != MC_SCHEMA_VERSION
             or row.get("pipeline_sha256") != expected_pipeline
             or row.get("implementation_sha256") != expected_implementation
-            or fingerprint_pattern.fullmatch(str(row.get("prognosis_input_fingerprint", ""))) is None
-            or (batch_size is not None and int(row.get("mc_batch_size", -1)) != int(batch_size))
+            or fingerprint_pattern.fullmatch(
+                str(row.get("prognosis_input_fingerprint", ""))
+            )
+            is None
+            or (
+                batch_size is not None
+                and int(row.get("mc_batch_size", -1)) != int(batch_size)
+            )
             for row in rows
         ):
             return False
@@ -1477,9 +1802,7 @@ def _checkpoint_is_compatible(
     if any(row.get("nrmse_definition") != "l2-norm-ratio" for row in rows):
         return False
     if case.startswith("allen_cahn"):
-        expected = (
-            "linear-learned-eps2" if "unknown" in case else "linear-known-eps2"
-        )
+        expected = "linear-learned-eps2" if "unknown" in case else "linear-known-eps2"
         return all(
             "variance_cap" in row
             and row["variance_cap"] is None
@@ -1500,7 +1823,8 @@ def _checkpoint_is_compatible(
             and int(row.get("mapper_refit_n_selected", 0)) > 1
             and 0.0 < float(row.get("mapper_refit_selected_fraction", 0.0)) <= 1.0
             and row.get("prognosis_integrator") == "rusanov-adaptive-cfl045-euler"
-            and row.get("forcing_evaluation") == "left-endpoint-held-per-output-interval"
+            and row.get("forcing_evaluation")
+            == "left-endpoint-held-per-output-interval"
             and int(row.get("identification_posterior_samples", 0)) == 120
             and "conservative_flux_coefficient" not in row
             and "ux_nrmse" in row
@@ -1529,18 +1853,34 @@ def run_suite(
     case_bar = tqdm(cases, desc="Paper prognosis cases", disable=quiet, position=0)
     for case in case_bar:
         case_bar.set_postfix_str(CASE_LABELS[case])
-        seed_bar = tqdm(seeds, desc=f"{case}: five shared fits", leave=False, disable=quiet, position=1)
+        seed_bar = tqdm(
+            seeds,
+            desc=f"{case}: five shared fits",
+            leave=False,
+            disable=quiet,
+            position=1,
+        )
         for seed in seed_bar:
             checkpoint = checkpoints / f"{case}__seed{seed}.json"
             artifact_stem = f"{case}__seed{seed}.json"
             id_artifact = results_dir / "identification" / "checkpoints" / artifact_stem
-            uq_artifact = results_dir / "spatial_uncertainty" / "checkpoints" / artifact_stem
+            uq_artifact = (
+                results_dir / "spatial_uncertainty" / "checkpoints" / artifact_stem
+            )
             required_artifacts_exist = id_artifact.exists() and uq_artifact.exists()
-            if int(seed) == 0 and case in ("allen_cahn_unknown_eps2_sparse", "burgers_sparse"):
+            if int(seed) == 0 and case in (
+                "allen_cahn_unknown_eps2_sparse",
+                "burgers_sparse",
+            ):
                 field_artifact = (
-                    results_dir / "field_artifacts" / "checkpoints" / f"{case}__seed{seed}.npz"
+                    results_dir
+                    / "field_artifacts"
+                    / "checkpoints"
+                    / f"{case}__seed{seed}.npz"
                 )
-                required_artifacts_exist = required_artifacts_exist and field_artifact.exists()
+                required_artifacts_exist = (
+                    required_artifacts_exist and field_artifact.exists()
+                )
             if required_artifacts_exist and case.startswith(("allen_cahn", "burgers")):
                 try:
                     id_payload = json.loads(id_artifact.read_text())
@@ -1548,20 +1888,26 @@ def run_suite(
                     expected_pipeline = _pipeline_sha256(case)
                     expected_implementation = _implementation_sha256()
                     required_artifacts_exist = (
-                        int(id_payload.get("schema_version", 0)) == EXPERIMENT_SCHEMA_VERSION
+                        int(id_payload.get("schema_version", 0))
+                        == EXPERIMENT_SCHEMA_VERSION
                         and int(uq_payload.get("schema_version", 0))
                         == SPATIAL_UNCERTAINTY_SCHEMA_VERSION
                         and id_payload.get("pipeline_sha256") == expected_pipeline
                         and uq_payload.get("pipeline_sha256") == expected_pipeline
-                        and id_payload.get("implementation_sha256") == expected_implementation
-                        and uq_payload.get("implementation_sha256") == expected_implementation
+                        and id_payload.get("implementation_sha256")
+                        == expected_implementation
+                        and uq_payload.get("implementation_sha256")
+                        == expected_implementation
                     )
                 except (OSError, ValueError, json.JSONDecodeError):
                     required_artifacts_exist = False
             if not case.startswith(("allen_cahn", "burgers")):
                 required_artifacts_exist = True
-            if resume and checkpoint.exists() and required_artifacts_exist and _checkpoint_is_compatible(
-                case, checkpoint, n_particles, batch_size
+            if (
+                resume
+                and checkpoint.exists()
+                and required_artifacts_exist
+                and _checkpoint_is_compatible(case, checkpoint, n_particles, batch_size)
             ):
                 seed_bar.set_postfix(seed=seed, status="resumed")
                 _print_seed_rows(json.loads(checkpoint.read_text()))
@@ -1569,7 +1915,9 @@ def run_suite(
             if resume and checkpoint.exists():
                 seed_bar.set_postfix(seed=seed, status="stale config; recomputing")
             seed_bar.set_postfix(seed=seed, status="fit+paired UQ")
-            paired_rows = execute_case_seed(case, int(seed), checkpoint, n_particles, batch_size, quiet)
+            paired_rows = execute_case_seed(
+                case, int(seed), checkpoint, n_particles, batch_size, quiet
+            )
             _print_seed_rows(paired_rows)
             collect_results(results_dir, quiet=True)
         _, current_summary = collect_results(results_dir, quiet=True)
@@ -1581,7 +1929,9 @@ def run_suite(
     for case in cases:
         if case not in FIGURE_CASES:
             continue
-        available = sorted((results_dir / "field_artifacts" / "checkpoints").glob(f"{case}__seed*.npz"))
+        available = sorted(
+            (results_dir / "field_artifacts" / "checkpoints").glob(f"{case}__seed*.npz")
+        )
         if available:
             plot_figure_artifact(available[0], results_dir / "paper_figures")
     rows, final_summary = collect_results(results_dir, quiet=quiet, make_plots=True)
@@ -1597,7 +1947,12 @@ def run_case(case: str, **kwargs: Any):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=PAPER_CASES, action="append", help="Repeat to select cases; default is all seven.")
+    parser.add_argument(
+        "--case",
+        choices=PAPER_CASES,
+        action="append",
+        help="Repeat to select cases; default is all seven.",
+    )
     parser.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2, 3, 4])
     parser.add_argument("--n-particles", type=int, default=500)
     parser.add_argument("--batch-size", type=int, default=100)
@@ -1605,7 +1960,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-resume", action="store_true")
     parser.add_argument("--quiet", action="store_true")
     parser.add_argument("--list-cases", action="store_true")
-    parser.add_argument("--dry-run", action="store_true", help="Print selected raw-Python tasks without fitting.")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print selected raw-Python tasks without fitting.",
+    )
     args = parser.parse_args(argv)
     if args.list_cases:
         for case in PAPER_CASES:
@@ -1618,9 +1977,13 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{case} seed={seed} pipeline={pipeline.relative_to(REPO_DIR)}")
         return 0
     run_suite(
-        cases=args.case or PAPER_CASES, seeds=args.seeds, n_particles=args.n_particles,
-        batch_size=args.batch_size, results_dir=args.results_dir,
-        resume=not args.no_resume, quiet=args.quiet,
+        cases=args.case or PAPER_CASES,
+        seeds=args.seeds,
+        n_particles=args.n_particles,
+        batch_size=args.batch_size,
+        results_dir=args.results_dir,
+        resume=not args.no_resume,
+        quiet=args.quiet,
     )
     return 0
 

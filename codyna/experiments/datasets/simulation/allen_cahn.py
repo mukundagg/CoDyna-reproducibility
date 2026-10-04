@@ -174,9 +174,7 @@ eta_id = 5.0 * u_id**3
 # downstream methods and experimental seeds consume this same array.
 measurement_noise_sigma = 0.05 * float(np.sqrt(np.mean(u_id**2)))
 measurement_rng = np.random.default_rng(SEED)
-u_id_meas = u_id + measurement_rng.normal(
-    0.0, measurement_noise_sigma, size=u_id.shape
-)
+u_id_meas = u_id + measurement_rng.normal(0.0, measurement_noise_sigma, size=u_id.shape)
 
 
 # ==============================================================================

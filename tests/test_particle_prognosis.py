@@ -72,4 +72,6 @@ def test_dplr_ut_uq_centers_on_running_ut_mean_not_reference_trajectory():
         rank=1,
     )
 
-    np.testing.assert_allclose(out["ut_mean_state"][:, 0], np.array([0.0, 1.0, 2.0, 3.0]))
+    np.testing.assert_allclose(
+        out["ut_mean_state"][:, 0], np.array([0.0, 1.0, 2.0, 3.0])
+    )

@@ -155,17 +155,19 @@ np.random.seed(SEED)
 T_FINAL = 200.0
 N_t = 2001
 t_vec = np.linspace(0.0, T_FINAL, N_t)
-dt = float(t_vec[1] - t_vec[0])   # 0.1
+dt = float(t_vec[1] - t_vec[0])  # 0.1
 
 # FHN parameters
-A_FHN = 0.7    # recovery offset
-B_FHN = 0.8    # recovery damping
-TAU   = 12.5   # timescale ratio (slow w / fast v)
+A_FHN = 0.7  # recovery offset
+B_FHN = 0.8  # recovery damping
+TAU = 12.5  # timescale ratio (slow w / fast v)
 
-I_EXT_ID     = 0.5   # identification: constant drive throughout
-I_EXT_PROG_1 = 0.5   # prognosis: drive for t < 100 (same as ID — model can anchor)
-I_EXT_PROG_2 = 0.2   # prognosis: drive for t >= 100 — below Hopf threshold (~0.34), quiescence
-T_STEP       = 100.0  # time of I_ext step change in prognosis
+I_EXT_ID = 0.5  # identification: constant drive throughout
+I_EXT_PROG_1 = 0.5  # prognosis: drive for t < 100 (same as ID — model can anchor)
+I_EXT_PROG_2 = (
+    0.2  # prognosis: drive for t >= 100 — below Hopf threshold (~0.34), quiescence
+)
+T_STEP = 100.0  # time of I_ext step change in prognosis
 
 
 def _fhn_rhs(v, w, I_ext):
@@ -192,7 +194,7 @@ def _simulate_fhn(v0, w0, I_ext_fn, n_substeps=10):
             dv1, dw1 = _fhn_rhs(v, w, I)
             dv2, dw2 = _fhn_rhs(v + 0.5 * dt_sub * dv1, w + 0.5 * dt_sub * dw1, I)
             dv3, dw3 = _fhn_rhs(v + 0.5 * dt_sub * dv2, w + 0.5 * dt_sub * dw2, I)
-            dv4, dw4 = _fhn_rhs(v + dt_sub * dv3,       w + dt_sub * dw3,       I)
+            dv4, dw4 = _fhn_rhs(v + dt_sub * dv3, w + dt_sub * dw3, I)
             v += dt_sub * (dv1 + 2 * dv2 + 2 * dv3 + dv4) / 6.0
             w += dt_sub * (dw1 + 2 * dw2 + 2 * dw3 + dw4) / 6.0
             t_n += dt_sub
@@ -208,42 +210,45 @@ I_ext_id_vec = np.full(N_t, I_EXT_ID)
 # CoDyna recast: dv/dt = (v - w + I_ext) - eta,   eta := v^3/3
 # eta is the cubic nonlinearity — the only structurally unknown term.
 # (v - w + I_ext) is the known linear/affine part of the dynamics.
-eta_id   = v_id**3 / 3.0                                        # latent: cubic only
-v_dot_id = v_id - eta_id - w_id + I_ext_id_vec                  # dv/dt = v - v^3/3 - w + I_ext
-w_dot_id = (v_id + A_FHN - B_FHN * w_id) / TAU                 # known, linear
+eta_id = v_id**3 / 3.0  # latent: cubic only
+v_dot_id = v_id - eta_id - w_id + I_ext_id_vec  # dv/dt = v - v^3/3 - w + I_ext
+w_dot_id = (v_id + A_FHN - B_FHN * w_id) / TAU  # known, linear
 
-noise_std  = 0.01 * float(np.sqrt(np.mean(v_id**2)))
-id_v_meas  = v_id + noise_std * np.random.randn(N_t)
+noise_std = 0.01 * float(np.sqrt(np.mean(v_id**2)))
+id_v_meas = v_id + noise_std * np.random.randn(N_t)
+
 
 # --- Prognosis (I_ext step 0.5 -> 0.9 at T_STEP=100) ---
 def _I_prog(t):
     return I_EXT_PROG_1 if t < T_STEP else I_EXT_PROG_2
 
+
 v_prog, w_prog = _simulate_fhn(-0.5, 0.3, _I_prog)
 I_ext_prog_vec = np.where(t_vec < T_STEP, I_EXT_PROG_1, I_EXT_PROG_2)
-eta_prog   = v_prog**3 / 3.0                                     # latent: cubic only
-v_dot_prog = v_prog - eta_prog - w_prog + I_ext_prog_vec         # dv/dt full RHS
+eta_prog = v_prog**3 / 3.0  # latent: cubic only
+v_dot_prog = v_prog - eta_prog - w_prog + I_ext_prog_vec  # dv/dt full RHS
 w_dot_prog = (v_prog + A_FHN - B_FHN * w_prog) / TAU
 
 
 def to_dataframe():
     import pandas as pd
+
     return pd.DataFrame(
         {
-            "t_idx":      np.arange(N_t, dtype=int),
-            "t":          t_vec,
-            "id_v":       v_id,
-            "id_v_dot":   v_dot_id,
-            "id_w":       w_id,
-            "id_w_dot":   w_dot_id,
-            "id_eta":     eta_id,
-            "id_v_meas":  id_v_meas,
-            "id_I_ext":   I_ext_id_vec,
-            "prog_v":     v_prog,
+            "t_idx": np.arange(N_t, dtype=int),
+            "t": t_vec,
+            "id_v": v_id,
+            "id_v_dot": v_dot_id,
+            "id_w": w_id,
+            "id_w_dot": w_dot_id,
+            "id_eta": eta_id,
+            "id_v_meas": id_v_meas,
+            "id_I_ext": I_ext_id_vec,
+            "prog_v": v_prog,
             "prog_v_dot": v_dot_prog,
-            "prog_w":     w_prog,
+            "prog_w": w_prog,
             "prog_w_dot": w_dot_prog,
-            "prog_eta":   eta_prog,
+            "prog_eta": eta_prog,
             "prog_I_ext": I_ext_prog_vec,
         }
     )
@@ -264,22 +269,27 @@ def _plot_id(path=None):
     ax = axes[0, 0]
     ax.plot(t_vec, v_id, lw=1.2, label="v (clean)")
     ax.plot(t_vec, id_v_meas, alpha=0.35, lw=0.5, label="v_meas")
-    ax.set_xlabel("t"); ax.set_ylabel("v")
-    ax.set_title("v(t) membrane potential"); ax.legend(fontsize=8)
+    ax.set_xlabel("t")
+    ax.set_ylabel("v")
+    ax.set_title("v(t) membrane potential")
+    ax.legend(fontsize=8)
 
     ax = axes[0, 1]
     ax.plot(t_vec, w_id, color="C1", lw=1.2)
-    ax.set_xlabel("t"); ax.set_ylabel("w")
+    ax.set_xlabel("t")
+    ax.set_ylabel("w")
     ax.set_title("w(t) recovery variable")
 
     ax = axes[1, 0]
     ax.plot(t_vec, eta_id, color="C2", lw=1.0)
-    ax.set_xlabel("t"); ax.set_ylabel(r"$\eta$")
+    ax.set_xlabel("t")
+    ax.set_ylabel(r"$\eta$")
     ax.set_title(r"$\eta = v^3/3$  (latent force, cubic nonlinearity)")
 
     ax = axes[1, 1]
     ax.plot(v_id, w_id, color="C3", lw=0.8)
-    ax.set_xlabel("v"); ax.set_ylabel("w")
+    ax.set_xlabel("v")
+    ax.set_ylabel("w")
     ax.set_title("Phase portrait (limit cycle)")
 
     plt.tight_layout()
@@ -298,19 +308,23 @@ def _plot_prog(path=None):
     ax = axes[0, 0]
     ax.plot(t_vec, v_prog, lw=1.2)
     ax.axvline(T_STEP, color="k", ls="--", lw=0.8, label=f"I_ext step")
-    ax.set_xlabel("t"); ax.set_ylabel("v")
-    ax.set_title("v(t)"); ax.legend(fontsize=8)
+    ax.set_xlabel("t")
+    ax.set_ylabel("v")
+    ax.set_title("v(t)")
+    ax.legend(fontsize=8)
 
     ax = axes[0, 1]
     ax.plot(t_vec, w_prog, color="C1", lw=1.2)
     ax.axvline(T_STEP, color="k", ls="--", lw=0.8)
-    ax.set_xlabel("t"); ax.set_ylabel("w")
+    ax.set_xlabel("t")
+    ax.set_ylabel("w")
     ax.set_title("w(t) recovery variable")
 
     ax = axes[1, 0]
     ax.plot(t_vec, eta_prog, color="C2", lw=1.0)
     ax.axvline(T_STEP, color="k", ls="--", lw=0.8)
-    ax.set_xlabel("t"); ax.set_ylabel(r"$\eta$")
+    ax.set_xlabel("t")
+    ax.set_ylabel(r"$\eta$")
     ax.set_title(r"$\eta = v^3/3$  (latent force, cubic nonlinearity)")
 
     ax = axes[1, 1]
@@ -318,7 +332,8 @@ def _plot_prog(path=None):
     idx = np.searchsorted(t_vec, T_STEP)
     ax.plot(v_prog[:idx], w_prog[:idx], color="C0", lw=0.8, label=f"I={I_EXT_PROG_1}")
     ax.plot(v_prog[idx:], w_prog[idx:], color="C3", lw=0.8, label=f"I={I_EXT_PROG_2}")
-    ax.set_xlabel("v"); ax.set_ylabel("w")
+    ax.set_xlabel("v")
+    ax.set_ylabel("w")
     ax.set_title("Phase portrait (two limit cycles)")
     ax.legend(fontsize=8)
 

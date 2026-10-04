@@ -28,8 +28,7 @@ def _basis(x: np.ndarray, modes: int, period: float):
         omega = 2.0 * np.pi * mode / period
         design.extend((np.cos(mode * phase), np.sin(mode * phase)))
         derivative.extend(
-            (-(omega**2) * np.cos(mode * phase),
-             -(omega**2) * np.sin(mode * phase))
+            (-(omega**2) * np.cos(mode * phase), -(omega**2) * np.sin(mode * phase))
         )
         penalty.extend((float(mode**4), float(mode**4)))
     return np.column_stack(design), np.column_stack(derivative), np.asarray(penalty)
@@ -80,19 +79,31 @@ def fit_periodic_second_derivative(
             denominator = max(1.0 - effective_df / x.size, 1e-8)
             score = float(np.mean(residual * residual) / (denominator**2 * scale))
             if best is None or score < best[0]:
-                best = (score, int(modes), float(regularization), design,
-                        dxx, solve_design, residual, effective_df)
+                best = (
+                    score,
+                    int(modes),
+                    float(regularization),
+                    design,
+                    dxx,
+                    solve_design,
+                    residual,
+                    effective_df,
+                )
     if best is None:
         raise RuntimeError("No valid periodic Fourier derivative candidate")
 
-    score, modes, regularization, design, dxx, solve_design, residual, effective_df = best
+    score, modes, regularization, design, dxx, solve_design, residual, effective_df = (
+        best
+    )
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
         operator = dxx @ solve_design
     residual_dof = max((x.size - effective_df) * y.shape[1], 1.0)
     residual_variance = float(np.sum(residual * residual) / residual_dof)
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
         coefficient_covariance = residual_variance * solve_design @ solve_design.T
-    if not (np.all(np.isfinite(operator)) and np.all(np.isfinite(coefficient_covariance))):
+    if not (
+        np.all(np.isfinite(operator)) and np.all(np.isfinite(coefficient_covariance))
+    ):
         raise RuntimeError("Selected periodic derivative operator is non-finite")
     derivative_variance = np.maximum(
         np.einsum("ij,jk,ik->i", dxx, coefficient_covariance, dxx), 0.0

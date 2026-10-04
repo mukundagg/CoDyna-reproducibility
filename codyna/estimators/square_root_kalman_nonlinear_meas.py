@@ -37,9 +37,9 @@ class SquareRootKalmanFilterSmootherNonlinearMeas:
     """
 
     jitter: float = 1e-12
-    alpha: float = 1.0   # UT spread (1.0 keeps n+lambda=n+kappa > 0)
-    beta: float = 2.0    # prior knowledge of distribution (2.0 = Gaussian)
-    kappa: float = 1.0   # secondary scaling (n+kappa=5 > 0 for n=4)
+    alpha: float = 1.0  # UT spread (1.0 keeps n+lambda=n+kappa > 0)
+    beta: float = 2.0  # prior knowledge of distribution (2.0 = Gaussian)
+    kappa: float = 1.0  # secondary scaling (n+kappa=5 > 0 for n=4)
     measurement_injection_fn: Optional[Callable] = None
     constraint_fn: Optional[Callable] = None
 
@@ -55,7 +55,9 @@ class SquareRootKalmanFilterSmootherNonlinearMeas:
 
     @classmethod
     def tree_unflatten(cls, aux, children):
-        return cls(**aux, measurement_injection_fn=children[0], constraint_fn=children[1])
+        return cls(
+            **aux, measurement_injection_fn=children[0], constraint_fn=children[1]
+        )
 
     def init_filter(self, n, *, dtype=jnp.float64, x0=None, P0=None):
         if x0 is None:
@@ -85,33 +87,38 @@ class SquareRootKalmanFilterSmootherNonlinearMeas:
         # Unscented Transform: build 2n+1 sigma points, propagate through h
         # No Jacobian computed — avoids P-corruption from sharp nonlinearities
         # ------------------------------------------------------------------
-        lam = self.alpha ** 2 * (n + self.kappa) - n  # UT scaling factor
+        lam = self.alpha**2 * (n + self.kappa) - n  # UT scaling factor
 
         P_pred = _sym(L_pred @ L_pred.T)
         scale = jnp.sqrt(jnp.asarray(n + lam, dtype=dtype))
-        cols = scale * L_pred                           # scaled Cholesky columns
-        x_flat = x_pred[:, 0]                          # (n,)
+        cols = scale * L_pred  # scaled Cholesky columns
+        x_flat = x_pred[:, 0]  # (n,)
 
-        sigma = jnp.concatenate([
-            x_flat[None, :],                            # centre point
-            x_flat[None, :] + cols.T,                  # + perturbations
-            x_flat[None, :] - cols.T,                  # - perturbations
-        ], axis=0)                                      # (2n+1, n)
+        sigma = jnp.concatenate(
+            [
+                x_flat[None, :],  # centre point
+                x_flat[None, :] + cols.T,  # + perturbations
+                x_flat[None, :] - cols.T,  # - perturbations
+            ],
+            axis=0,
+        )  # (2n+1, n)
 
         W0m = lam / (n + lam)
-        W0c = W0m + (1.0 - self.alpha ** 2 + self.beta)
+        W0c = W0m + (1.0 - self.alpha**2 + self.beta)
         Wi = 0.5 / (n + lam)
-        Wm = jnp.concatenate([jnp.array([W0m], dtype=dtype),
-                               jnp.full(2 * n, Wi, dtype=dtype)])
-        Wc = jnp.concatenate([jnp.array([W0c], dtype=dtype),
-                               jnp.full(2 * n, Wi, dtype=dtype)])
+        Wm = jnp.concatenate(
+            [jnp.array([W0m], dtype=dtype), jnp.full(2 * n, Wi, dtype=dtype)]
+        )
+        Wc = jnp.concatenate(
+            [jnp.array([W0c], dtype=dtype), jnp.full(2 * n, Wi, dtype=dtype)]
+        )
 
         def eval_h_flat(s):
             return jnp.reshape(
                 jnp.asarray(h(jnp.reshape(s, (-1, 1))), dtype=dtype), (-1,)
             )
 
-        y_sigma = jax.vmap(eval_h_flat)(sigma)          # (2n+1, m)
+        y_sigma = jax.vmap(eval_h_flat)(sigma)  # (2n+1, m)
         y_hat = jnp.einsum("i,ij->j", Wm, y_sigma)[:, None]  # (m, 1)
 
         # ------------------------------------------------------------------
@@ -123,18 +130,18 @@ class SquareRootKalmanFilterSmootherNonlinearMeas:
         I_m = jnp.eye(m, dtype=dtype)
 
         y_filled = jnp.where(obs, y, y_hat)
-        innov = (y_filled - y_hat) * mf                 # (m, 1)
+        innov = (y_filled - y_hat) * mf  # (m, 1)
 
         # Uncentred residuals for covariance estimation
-        dy = y_sigma - y_hat.T                          # (2n+1, m)
-        dx = sigma - x_flat[None, :]                    # (2n+1, n)
+        dy = y_sigma - y_hat.T  # (2n+1, m)
+        dx = sigma - x_flat[None, :]  # (2n+1, n)
 
-        S_full = jnp.einsum("i,ij,ik->jk", Wc, dy, dy) + R   # (m, m)
-        Cxy = jnp.einsum("i,ij,ik->jk", Wc, dx, dy)          # (n, m)
+        S_full = jnp.einsum("i,ij,ik->jk", Wc, dy, dy) + R  # (m, m)
+        Cxy = jnp.einsum("i,ij,ik->jk", Wc, dx, dy)  # (n, m)
 
         # Apply mask: zero cross-cov / identity S for unobserved channels
         Sm = _sym(M @ S_full @ M + (I_m - M))
-        Cxym = Cxy @ M                                  # (n, m)
+        Cxym = Cxy @ M  # (n, m)
 
         # ------------------------------------------------------------------
         # NLL (identical bookkeeping to EKF version)
@@ -154,7 +161,7 @@ class SquareRootKalmanFilterSmootherNonlinearMeas:
         # P_post = P_pred - K @ Sm @ K.T  (standard UKF update, always PSD
         # when sigma points are well-conditioned)
         # ------------------------------------------------------------------
-        K = jnp.linalg.solve(Sm, Cxym.T).T             # (n, m)
+        K = jnp.linalg.solve(Sm, Cxym.T).T  # (n, m)
         x_post_raw = x_pred + K @ innov
         P_post_raw = _sym(P_pred - K @ Sm @ K.T)
 
@@ -258,9 +265,7 @@ class SquareRootKalmanFilterSmootherNonlinearMeas:
             else self.measurement_injection_fn
         )
         _constraint_fn = (
-            constraint_fn
-            if constraint_fn is not None
-            else self.constraint_fn
+            constraint_fn if constraint_fn is not None else self.constraint_fn
         )
 
         u_dim = u.shape[-1] if u is not None else 1
@@ -350,9 +355,7 @@ class SquareRootKalmanFilterSmootherNonlinearMeas:
             else self.measurement_injection_fn
         )
         _constraint_fn = (
-            constraint_fn
-            if constraint_fn is not None
-            else self.constraint_fn
+            constraint_fn if constraint_fn is not None else self.constraint_fn
         )
 
         u_dim = u.shape[-1] if u is not None else 1

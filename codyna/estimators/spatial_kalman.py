@@ -63,7 +63,9 @@ def fit_squared_exponential_length_scale(
     x_sorted, centered = x[order], centered[order]
     distances, correlations = [], []
     for lag in range(1, min(max_lags, max(1, x.size // 4)) + 1):
-        empirical = float(np.mean(centered * np.roll(centered, -lag, axis=0)) / variance)
+        empirical = float(
+            np.mean(centered * np.roll(centered, -lag, axis=0)) / variance
+        )
         distance = float(np.median(np.abs(np.roll(x_sorted, -lag) - x_sorted)))
         if periodic_length is not None:
             distance = min(distance, abs(float(periodic_length) - distance))
@@ -76,10 +78,14 @@ def fit_squared_exponential_length_scale(
     upper = float(periodic_length / 2.0) if periodic_length else float(np.ptp(x_sorted))
     lower = max(spacing / 4.0, np.finfo(float).eps)
     result = minimize_scalar(
-        lambda log_length: float(np.mean((
-            np.exp(-0.5 * (distances / np.exp(log_length)) ** 2) - correlations
-        ) ** 2)),
-        bounds=(np.log(lower), np.log(max(upper, lower * 1.01))), method="bounded",
+        lambda log_length: float(
+            np.mean(
+                (np.exp(-0.5 * (distances / np.exp(log_length)) ** 2) - correlations)
+                ** 2
+            )
+        ),
+        bounds=(np.log(lower), np.log(max(upper, lower * 1.01))),
+        method="bounded",
     )
     if not result.success or not np.isfinite(result.x):
         raise RuntimeError("failed to fit squared-exponential length scale")
@@ -96,10 +102,19 @@ def fit_physics_variance_scale(
     from scipy.optimize import minimize_scalar
 
     residual = np.asarray(residual, dtype=np.float64)
-    error = np.broadcast_to(np.asarray(operator_error, dtype=np.float64), residual.shape)
-    stitched = np.broadcast_to(np.asarray(stitched_variance, dtype=np.float64), residual.shape)
+    error = np.broadcast_to(
+        np.asarray(operator_error, dtype=np.float64), residual.shape
+    )
+    stitched = np.broadcast_to(
+        np.asarray(stitched_variance, dtype=np.float64), residual.shape
+    )
     base = np.broadcast_to(np.asarray(base_variance, dtype=np.float64), residual.shape)
-    valid = np.isfinite(residual) & np.isfinite(error) & np.isfinite(stitched) & (error >= 0.0)
+    valid = (
+        np.isfinite(residual)
+        & np.isfinite(error)
+        & np.isfinite(stitched)
+        & (error >= 0.0)
+    )
     if not np.any(valid):
         raise ValueError("no finite physics residuals are available to fit gamma^2")
     residual, error, fixed = residual[valid], error[valid], (base + stitched)[valid]
@@ -121,8 +136,10 @@ def uncertainty_contribution_summary(values: np.ndarray) -> dict[str, float]:
     if finite.size == 0:
         raise ValueError("uncertainty contribution has no finite values")
     return {
-        "min": float(np.min(finite)), "median": float(np.median(finite)),
-        "mean": float(np.mean(finite)), "max": float(np.max(finite)),
+        "min": float(np.min(finite)),
+        "median": float(np.median(finite)),
+        "mean": float(np.mean(finite)),
+        "max": float(np.max(finite)),
     }
 
 
@@ -139,8 +156,10 @@ def fixed_stencil_operator_error(
     exact = jnp.asarray(k_operator_operator)
     quadratic = jnp.einsum("...i,...ij,...j->...", ell, K, ell)
     error = exact - 2.0 * jnp.einsum("...i,...i->...", ell, cross) + quadratic
-    tolerance = 64.0 * jnp.finfo(error.dtype).eps * jnp.maximum(
-        1.0, jnp.abs(exact) + jnp.abs(quadratic)
+    tolerance = (
+        64.0
+        * jnp.finfo(error.dtype).eps
+        * jnp.maximum(1.0, jnp.abs(exact) + jnp.abs(quadratic))
     )
     return jnp.where((error < 0.0) & (error >= -tolerance), 0.0, error)
 
@@ -211,9 +230,7 @@ def factorized_linear_stitched_moments(
         raise ValueError("site moments and operator factors have incompatible shapes")
     coefficient_covariance = (right * variance[None, :]) @ right.T
     stitched_mean = left @ (right @ mean)
-    stitched_variance = jnp.einsum(
-        "ik,kl,il->i", left, coefficient_covariance, left
-    )
+    stitched_variance = jnp.einsum("ik,kl,il->i", left, coefficient_covariance, left)
     return stitched_mean, jnp.maximum(stitched_variance, 0.0)
 
 
@@ -243,8 +260,12 @@ def local_unscented_moments(
     )
     directions = jnp.swapaxes(chol, -1, -2)
     sigma = jnp.concatenate(
-        [mean[..., None, :], mean[..., None, :] + directions,
-         mean[..., None, :] - directions], axis=-2
+        [
+            mean[..., None, :],
+            mean[..., None, :] + directions,
+            mean[..., None, :] - directions,
+        ],
+        axis=-2,
     )
     wm = jnp.full((2 * n + 1,), 1.0 / (2.0 * scale), dtype=mean.dtype)
     wc = wm.at[0].set(lam / scale + (1.0 - alpha**2 + beta))
@@ -294,7 +315,9 @@ def _validate_callback_covariance(
     def _check_diagonal(diagonal):
         values = np.asarray(diagonal)
         if not np.all(np.isfinite(values)) or np.any(values < 0.0):
-            raise ValueError("spatial_injection_fn R_eff must have a finite nonnegative diagonal")
+            raise ValueError(
+                "spatial_injection_fn R_eff must have a finite nonnegative diagonal"
+            )
 
     jax.debug.callback(_check_diagonal, jnp.diagonal(covariance, axis1=-2, axis2=-1))
     return covariance
@@ -324,20 +347,20 @@ class SpatialKalmanFilterSmoother:
 
     def filter(
         self,
-        A: jnp.ndarray,          # (state_dim, state_dim)  shared
-        Qd: jnp.ndarray,         # (state_dim, state_dim)  shared
-        y_all: jnp.ndarray,      # (N_x, T, obs_dim)
-        H: Optional[jnp.ndarray] = None,          # (obs_dim, state_dim) shared
-        R: Optional[jnp.ndarray] = None,          # (obs_dim, obs_dim) shared base
-        x0_all: Optional[jnp.ndarray] = None,     # (N_x, state_dim, 1)
-        P0_all: Optional[jnp.ndarray] = None,     # (N_x, state_dim, state_dim)
+        A: jnp.ndarray,  # (state_dim, state_dim)  shared
+        Qd: jnp.ndarray,  # (state_dim, state_dim)  shared
+        y_all: jnp.ndarray,  # (N_x, T, obs_dim)
+        H: Optional[jnp.ndarray] = None,  # (obs_dim, state_dim) shared
+        R: Optional[jnp.ndarray] = None,  # (obs_dim, obs_dim) shared base
+        x0_all: Optional[jnp.ndarray] = None,  # (N_x, state_dim, 1)
+        P0_all: Optional[jnp.ndarray] = None,  # (N_x, state_dim, state_dim)
         h: Optional[Callable] = None,
     ) -> dict:
         """Forward filter. Returns histories shaped (N_x, T, ...)."""
         N_x, T, _ = y_all.shape
-        state_dim  = A.shape[0]
-        obs_dim    = R.shape[0]
-        dtype      = y_all.dtype
+        state_dim = A.shape[0]
+        obs_dim = R.shape[0]
+        dtype = y_all.dtype
 
         # Initial Cholesky factors
         L0_all = jax.vmap(lambda P: _chol_psd(P, self.jitter))(P0_all)
@@ -373,6 +396,7 @@ class SpatialKalmanFilterSmoother:
                 _n_args = 4
             if _n_args == 3:
                 _orig_inj = injection_fn
+
                 def injection_fn(y_t, x_pred, P_pred, t, _f=_orig_inj):  # noqa: E731
                     return _f(y_t, x_pred, t)
 
@@ -380,7 +404,7 @@ class SpatialKalmanFilterSmoother:
 
         def step(carry, inputs):
             x_all, L_all, total_nll = carry
-            y_all_t, t = inputs                          # (N_x, obs_dim), scalar
+            y_all_t, t = inputs  # (N_x, obs_dim), scalar
 
             # 1. Predict all partitions in parallel
             x_pred_all, L_pred_all = _predict_all(x_all, L_all)
@@ -413,9 +437,11 @@ class SpatialKalmanFilterSmoother:
             _cfn = self.constraint_fn
             if _cfn is not None:
                 P_pre = jax.vmap(lambda L: _sym(L @ L.T))(L_post_all)
+
                 def _apply_c(x_col, P):
                     x_c, P_c = _cfn(x_col[:, 0], P, t)
                     return x_c[:, None], P_c
+
                 x_post_all, P_post_c = jax.vmap(_apply_c)(x_post_all, P_pre)
                 L_post_all = jax.vmap(lambda P: _chol_psd(P, self.jitter))(P_post_c)
 
@@ -423,16 +449,16 @@ class SpatialKalmanFilterSmoother:
             P_pred_all = jax.vmap(lambda L: _sym(L @ L.T))(L_pred_all)
 
             return (x_post_all, L_post_all, total_nll + jnp.sum(nll_all)), (
-                x_post_all[:, :, 0],   # (N_x, state_dim)
-                P_post_all,            # (N_x, state_dim, state_dim)
-                x_pred_all[:, :, 0],   # (N_x, state_dim)
-                P_pred_all,            # (N_x, state_dim, state_dim)
-                nll_all,               # (N_x,)
+                x_post_all[:, :, 0],  # (N_x, state_dim)
+                P_post_all,  # (N_x, state_dim, state_dim)
+                x_pred_all[:, :, 0],  # (N_x, state_dim)
+                P_pred_all,  # (N_x, state_dim, state_dim)
+                nll_all,  # (N_x,)
             )
 
-        t_idx        = jnp.arange(T, dtype=jnp.int32)
-        y_scan       = jnp.transpose(y_all, (1, 0, 2))   # (T, N_x, obs_dim)
-        init         = (x0_all, L0_all, jnp.zeros((), dtype=dtype))
+        t_idx = jnp.arange(T, dtype=jnp.int32)
+        y_scan = jnp.transpose(y_all, (1, 0, 2))  # (T, N_x, obs_dim)
+        init = (x0_all, L0_all, jnp.zeros((), dtype=dtype))
 
         (xT, LT, total_nll), (x_hist, P_hist, x_pred_hist, P_pred_hist, nll_hist) = (
             jax.lax.scan(step, init, (y_scan, t_idx))
@@ -441,15 +467,15 @@ class SpatialKalmanFilterSmoother:
 
         return {
             # scalar NLL / T  (same convention as SquareRootKalmanFilterSmoother)
-            "nll":        total_nll / T,
+            "nll": total_nll / T,
             # transpose to (N_x, T, ...)
-            "x_hist":     jnp.transpose(x_hist,      (1, 0, 2)),
-            "P_hist":     jnp.transpose(P_hist,      (1, 0, 2, 3)),
+            "x_hist": jnp.transpose(x_hist, (1, 0, 2)),
+            "P_hist": jnp.transpose(P_hist, (1, 0, 2, 3)),
             "x_pred_hist": jnp.transpose(x_pred_hist, (1, 0, 2)),
             "P_pred_hist": jnp.transpose(P_pred_hist, (1, 0, 2, 3)),
-            "nll_hist":   jnp.transpose(nll_hist,    (1, 0)),   # (N_x, T)
-            "xT":         xT,
-            "LT":         LT,
+            "nll_hist": jnp.transpose(nll_hist, (1, 0)),  # (N_x, T)
+            "xT": xT,
+            "LT": LT,
         }
 
     def filter_nll_only(
@@ -561,13 +587,13 @@ class SpatialKalmanFilterSmoother:
         h: Optional[Callable] = None,
     ) -> dict:
         """Forward filter + backward RTS smoother."""
-        f_out     = self.filter(A, Qd, y_all, H=H, R=R, x0_all=x0_all, P0_all=P0_all, h=h)
+        f_out = self.filter(A, Qd, y_all, H=H, R=R, x0_all=x0_all, P0_all=P0_all, h=h)
         state_dim = A.shape[0]
-        dtype     = y_all.dtype
+        dtype = y_all.dtype
 
         # All (N_x, T, ...) after filter
-        x_filt = f_out["x_hist"]       # (N_x, T, state_dim)
-        P_filt = f_out["P_hist"]       # (N_x, T, state_dim, state_dim)
+        x_filt = f_out["x_hist"]  # (N_x, T, state_dim)
+        P_filt = f_out["P_hist"]  # (N_x, T, state_dim, state_dim)
         x_pred = f_out["x_pred_hist"]  # (N_x, T, state_dim)
         P_pred = f_out["P_pred_hist"]  # (N_x, T, state_dim, state_dim)
 
@@ -577,8 +603,8 @@ class SpatialKalmanFilterSmoother:
             x_f, P_f, x_p_next, P_p_next = inputs
 
             P_p_safe = P_p_next + jnp.eye(state_dim, dtype=dtype) * self.jitter
-            Cross    = P_f @ A.T
-            G        = jnp.linalg.solve(P_p_safe, Cross.T).T
+            Cross = P_f @ A.T
+            G = jnp.linalg.solve(P_p_safe, Cross.T).T
 
             x_s = x_f + G @ (x_s_next - x_p_next)
             P_s = _sym(P_f + G @ (P_s_next - P_p_next) @ G.T)
@@ -599,7 +625,7 @@ class SpatialKalmanFilterSmoother:
             )
             x_smooth = jnp.concatenate([x_smooth_rev[::-1], x_s_T[None]], axis=0)
             P_smooth = jnp.concatenate([P_smooth_rev[::-1], P_s_T[None]], axis=0)
-            return x_smooth, P_smooth   # (T, state_dim), (T, state_dim, state_dim)
+            return x_smooth, P_smooth  # (T, state_dim), (T, state_dim, state_dim)
 
         x_smooth_nx, P_smooth_nx = jax.vmap(smooth_one_partition)(
             x_filt, P_filt, x_pred, P_pred
@@ -616,44 +642,50 @@ class SpatialKalmanFilterSmoother:
 
     def _predict(self, x, L, A, Qd, B, u_t):
         x_pred = A @ x + B @ jnp.reshape(u_t, (-1, 1))
-        P      = _sym(L @ L.T)
+        P = _sym(L @ L.T)
         P_pred = _sym(A @ P @ A.T + Qd)
         L_pred = _chol_psd(P_pred, jitter=self.jitter)
         return x_pred, L_pred
 
     def _update(self, x_pred, L_pred, y, H, R):
         import math
-        y    = jnp.reshape(y, (-1, 1))
+
+        y = jnp.reshape(y, (-1, 1))
         n, m = x_pred.shape[0], y.shape[0]
         dtype = x_pred.dtype
-        nan  = jnp.asarray(jnp.nan, dtype=dtype)
+        nan = jnp.asarray(jnp.nan, dtype=dtype)
 
-        obs  = jnp.isfinite(y)
-        mf   = obs.astype(dtype)
-        M    = jnp.diag(mf[:, 0])
+        obs = jnp.isfinite(y)
+        mf = obs.astype(dtype)
+        M = jnp.diag(mf[:, 0])
 
         y_filled = jnp.where(obs, y, H @ x_pred)
-        innov    = (y_filled - H @ x_pred) * mf
+        innov = (y_filled - H @ x_pred) * mf
 
         Hm = M @ H
         Rm = M @ R @ M
 
         P_pred = _sym(L_pred @ L_pred.T)
-        I_m    = jnp.eye(m, dtype=dtype)
-        S      = _sym(M @ (Hm @ P_pred @ Hm.T + Rm) @ M + (I_m - M))
+        I_m = jnp.eye(m, dtype=dtype)
+        S = _sym(M @ (Hm @ P_pred @ Hm.T + Rm) @ M + (I_m - M))
 
         sign, logdet = jnp.linalg.slogdet(S)
-        logdet  = jnp.where((sign <= 0) | ~jnp.isfinite(logdet), nan, logdet)
+        logdet = jnp.where((sign <= 0) | ~jnp.isfinite(logdet), nan, logdet)
         S_inv_v = jnp.linalg.solve(S, innov)
-        mahal   = jnp.nansum(jnp.where(jnp.isfinite(innov * S_inv_v), innov * S_inv_v, nan))
-        n_obs   = jnp.sum(mf)
-        nll     = 0.5 * (n_obs * jnp.log(jnp.asarray(2.0 * math.pi, dtype=dtype))
-                         + jnp.nansum(jnp.array([logdet])) + mahal)
+        mahal = jnp.nansum(
+            jnp.where(jnp.isfinite(innov * S_inv_v), innov * S_inv_v, nan)
+        )
+        n_obs = jnp.sum(mf)
+        nll = 0.5 * (
+            n_obs * jnp.log(jnp.asarray(2.0 * math.pi, dtype=dtype))
+            + jnp.nansum(jnp.array([logdet]))
+            + mahal
+        )
 
-        K       = jnp.linalg.solve(S, Hm @ P_pred).T
-        x_post  = x_pred + K @ innov
-        I_KH    = jnp.eye(n, dtype=dtype) - K @ Hm
-        P_post  = _sym(I_KH @ P_pred @ I_KH.T + K @ Rm @ K.T)
+        K = jnp.linalg.solve(S, Hm @ P_pred).T
+        x_post = x_pred + K @ innov
+        I_KH = jnp.eye(n, dtype=dtype) - K @ Hm
+        P_post = _sym(I_KH @ P_pred @ I_KH.T + K @ Rm @ K.T)
 
         x_post = jnp.where(jnp.isfinite(x_post), x_post, x_pred)
         P_post = jnp.where(jnp.isfinite(P_post), P_post, P_pred)
@@ -665,7 +697,9 @@ class SpatialKalmanFilterSmoother:
         x_flat = x_pred[:, 0]
 
         def h_flat(x_vec):
-            return jnp.reshape(jnp.asarray(h(jnp.reshape(x_vec, (-1, 1))), dtype=x_pred.dtype), (-1,))
+            return jnp.reshape(
+                jnp.asarray(h(jnp.reshape(x_vec, (-1, 1))), dtype=x_pred.dtype), (-1,)
+            )
 
         y_pred = jnp.reshape(h_flat(x_flat), (-1, 1))
         H = jax.jacfwd(h_flat)(x_flat)

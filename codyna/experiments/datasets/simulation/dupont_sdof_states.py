@@ -69,11 +69,13 @@ prog_T_sim = prog_N_sim * dt
 class DupontParams:
     # m*a + B*v + mu*abs(C*a + D)*s = tau
     # eta = B*v  (latent force — viscous damping with unknown coefficient B)
-    A: float = 1.0       # effective mass
-    B: float = 2.0       # damping coefficient — this defines the latent force eta = B*qdot
-    C: float = 0.3       # contact geometry coupling coefficient
-    D: float = 2.0       # contact geometry offset
-    mu: float = 0.5      # mu < A/C=3.33: Painleve-free, unique implicit solution always exists
+    A: float = 1.0  # effective mass
+    B: float = 2.0  # damping coefficient — this defines the latent force eta = B*qdot
+    C: float = 0.3  # contact geometry coupling coefficient
+    D: float = 2.0  # contact geometry offset
+    mu: float = (
+        0.5  # mu < A/C=3.33: Painleve-free, unique implicit solution always exists
+    )
 
 
 params = DupontParams()
@@ -115,7 +117,7 @@ def chirp_forcing(
     amplitude: float = 5.0,
 ) -> np.ndarray:
     """Sinusoidal chirp sweeping linearly from f0 to f1 Hz with ramped amplitude."""
-    phase = 2.0 * np.pi * (f0_hz * t_grid + 0.5 * (f1_hz - f0_hz) * t_grid ** 2 / T_total)
+    phase = 2.0 * np.pi * (f0_hz * t_grid + 0.5 * (f1_hz - f0_hz) * t_grid**2 / T_total)
     envelope = amplitude * (0.5 + 0.5 * t_grid / T_total)
     return envelope * np.sin(phase)
 
@@ -123,15 +125,25 @@ def chirp_forcing(
 # Identification forcing: broadband noise
 tau_id_full = white_noise_butter(id_N_sim, dt, sigma=300.0, cutoff_hz=2.0)
 tau_id_interp = interp1d(
-    id_t_sim, tau_id_full, kind="cubic",
-    fill_value="extrapolate", bounds_error=False, assume_sorted=True,
+    id_t_sim,
+    tau_id_full,
+    kind="cubic",
+    fill_value="extrapolate",
+    bounds_error=False,
+    assume_sorted=True,
 )
 
 # Prognosis forcing: chirp
-tau_prog_full = chirp_forcing(prog_t_sim, prog_T_sim, f0_hz=0.5, f1_hz=3.0, amplitude=60.0)
+tau_prog_full = chirp_forcing(
+    prog_t_sim, prog_T_sim, f0_hz=0.5, f1_hz=3.0, amplitude=60.0
+)
 tau_prog_interp = interp1d(
-    prog_t_sim, tau_prog_full, kind="cubic",
-    fill_value="extrapolate", bounds_error=False, assume_sorted=True,
+    prog_t_sim,
+    tau_prog_full,
+    kind="cubic",
+    fill_value="extrapolate",
+    bounds_error=False,
+    assume_sorted=True,
 )
 
 
@@ -234,7 +246,7 @@ def simulate(
     eta = B*v (viscous damping force — the latent variable identified by CoDyna)
     """
     n = len(time_grid)
-    x = np.zeros((n, 3), dtype=float)        # [q, qdot, qddot]
+    x = np.zeros((n, 3), dtype=float)  # [q, qdot, qddot]
     eta = np.zeros(n, dtype=float)
     Fn = np.zeros(n, dtype=float)
     root_count = np.zeros(n, dtype=int)
@@ -297,67 +309,79 @@ x_id_full, eta_id_full, Fn_id_full, rc_id_full, bs_id_full, sw_id_full = simulat
 )
 
 id_rec = slice(id_warmup_steps, None)
-q       = x_id_full[id_rec, 0]
-qdot    = x_id_full[id_rec, 1]
-qddot   = x_id_full[id_rec, 2]
-eta     = eta_id_full[id_rec]
-Fn      = Fn_id_full[id_rec]
-tau     = tau_id_full[id_rec]
+q = x_id_full[id_rec, 0]
+qdot = x_id_full[id_rec, 1]
+qddot = x_id_full[id_rec, 2]
+eta = eta_id_full[id_rec]
+Fn = Fn_id_full[id_rec]
+tau = tau_id_full[id_rec]
 root_count = rc_id_full[id_rec]
-branch_s   = bs_id_full[id_rec]
-switched   = sw_id_full[id_rec]
+branch_s = bs_id_full[id_rec]
+switched = sw_id_full[id_rec]
 
 _sw_frac = switched.mean() * 100
 if switched.any():
-    print(f"[Dupont ID]  Branch failures (Painleve): {switched.sum()} steps ({_sw_frac:.2f}%)")
+    print(
+        f"[Dupont ID]  Branch failures (Painleve): {switched.sum()} steps ({_sw_frac:.2f}%)"
+    )
 else:
     print("[Dupont ID]  No branch failures — simulation physically consistent.")
 
-print(f"[Dupont ID]  eta=B*v  range=[{eta.min():.2f}, {eta.max():.2f}]  rms={np.sqrt(np.mean(eta**2)):.2f}")
-print(f"[Dupont ID]  tau      range=[{tau.min():.2f}, {tau.max():.2f}]  rms={np.sqrt(np.mean(tau**2)):.2f}")
-print(f"[Dupont ID]  Coulomb  rms={np.sqrt(np.mean((params.mu*np.abs(Fn)*np.sign(qdot+1e-20))**2)):.2f}")
+print(
+    f"[Dupont ID]  eta=B*v  range=[{eta.min():.2f}, {eta.max():.2f}]  rms={np.sqrt(np.mean(eta**2)):.2f}"
+)
+print(
+    f"[Dupont ID]  tau      range=[{tau.min():.2f}, {tau.max():.2f}]  rms={np.sqrt(np.mean(tau**2)):.2f}"
+)
+print(
+    f"[Dupont ID]  Coulomb  rms={np.sqrt(np.mean((params.mu * np.abs(Fn) * np.sign(qdot + 1e-20)) ** 2)):.2f}"
+)
 
 # Measurements
 id_qddot_noise_std = 0.05 * np.std(qddot)
 
-q_meas     = q     + np.random.randn(N_record) * (0.01 * np.std(q))
-qdot_meas  = qdot  + np.random.randn(N_record) * (0.01 * np.std(qdot))
+q_meas = q + np.random.randn(N_record) * (0.01 * np.std(q))
+qdot_meas = qdot + np.random.randn(N_record) * (0.01 * np.std(qdot))
 qddot_meas = qddot + np.random.randn(N_record) * id_qddot_noise_std
-eta_meas   = eta   + np.random.randn(N_record) * (0.03 * max(np.std(eta), 1e-9))
-tau_meas   = tau.copy()
+eta_meas = eta + np.random.randn(N_record) * (0.03 * max(np.std(eta), 1e-9))
+tau_meas = tau.copy()
 
 
 # ==============================================================================
 # Section 2 — Prognosis dataset
 # ==============================================================================
 
-x_prog_full, eta_prog_full, Fn_prog_full, rc_prog_full, bs_prog_full, sw_prog_full = simulate(
-    prog_t_sim, tau_prog_interp, params
+x_prog_full, eta_prog_full, Fn_prog_full, rc_prog_full, bs_prog_full, sw_prog_full = (
+    simulate(prog_t_sim, tau_prog_interp, params)
 )
 
 prog_rec = slice(prog_warmup_steps, None)
-q_prog      = x_prog_full[prog_rec, 0]
-qdot_prog   = x_prog_full[prog_rec, 1]
-qddot_prog  = x_prog_full[prog_rec, 2]
-eta_prog    = eta_prog_full[prog_rec]
-Fn_prog     = Fn_prog_full[prog_rec]
-tau_prog    = tau_prog_full[prog_rec]
+q_prog = x_prog_full[prog_rec, 0]
+qdot_prog = x_prog_full[prog_rec, 1]
+qddot_prog = x_prog_full[prog_rec, 2]
+eta_prog = eta_prog_full[prog_rec]
+Fn_prog = Fn_prog_full[prog_rec]
+tau_prog = tau_prog_full[prog_rec]
 branch_s_prog = bs_prog_full[prog_rec]
 switched_prog = sw_prog_full[prog_rec]
 
 _sw_prog_frac = switched_prog.mean() * 100
 if switched_prog.any():
-    print(f"[Dupont Prog] Branch failures (Painleve): {switched_prog.sum()} steps ({_sw_prog_frac:.2f}%)")
+    print(
+        f"[Dupont Prog] Branch failures (Painleve): {switched_prog.sum()} steps ({_sw_prog_frac:.2f}%)"
+    )
 else:
     print("[Dupont Prog] No branch failures — simulation physically consistent.")
 
 prog_qddot_noise_std = 0.05 * np.std(qddot_prog)
 
-q_prog_meas     = q_prog     + np.random.randn(N_record) * (0.01 * np.std(q_prog))
-qdot_prog_meas  = qdot_prog  + np.random.randn(N_record) * (0.01 * np.std(qdot_prog))
+q_prog_meas = q_prog + np.random.randn(N_record) * (0.01 * np.std(q_prog))
+qdot_prog_meas = qdot_prog + np.random.randn(N_record) * (0.01 * np.std(qdot_prog))
 qddot_prog_meas = qddot_prog + np.random.randn(N_record) * prog_qddot_noise_std
-eta_prog_meas   = eta_prog   + np.random.randn(N_record) * (0.03 * max(np.std(eta_prog), 1e-9))
-tau_prog_meas   = tau_prog.copy()
+eta_prog_meas = eta_prog + np.random.randn(N_record) * (
+    0.03 * max(np.std(eta_prog), 1e-9)
+)
+tau_prog_meas = tau_prog.copy()
 
 
 # ==============================================================================
@@ -388,40 +412,43 @@ def to_dataframe():
                              — prognosis noisy measurements
     """
     import pandas as pd
-    return pd.DataFrame({
-        "t":                    t_vec,
-        # identification — true
-        "id_q":                 q,
-        "id_qdot":              qdot,
-        "id_qddot":             qddot,
-        "id_eta":               eta,
-        "id_tau":               tau,
-        "id_Fn":                Fn,
-        "id_branch_s":          branch_s,
-        "id_root_count":        root_count,
-        "id_branch_switched":   switched.astype(int),
-        # identification — measurements
-        "id_q_meas":            q_meas,
-        "id_qdot_meas":         qdot_meas,
-        "id_qddot_meas":        qddot_meas,
-        "id_eta_meas":          eta_meas,
-        "id_tau_meas":          tau_meas,
-        # prognosis — true
-        "prog_q":               q_prog,
-        "prog_qdot":            qdot_prog,
-        "prog_qddot":           qddot_prog,
-        "prog_eta":             eta_prog,
-        "prog_tau":             tau_prog,
-        "prog_Fn":              Fn_prog,
-        "prog_branch_s":        branch_s_prog,
-        "prog_branch_switched": switched_prog.astype(int),
-        # prognosis — measurements
-        "prog_q_meas":          q_prog_meas,
-        "prog_qdot_meas":       qdot_prog_meas,
-        "prog_qddot_meas":      qddot_prog_meas,
-        "prog_eta_meas":        eta_prog_meas,
-        "prog_tau_meas":        tau_prog_meas,
-    })
+
+    return pd.DataFrame(
+        {
+            "t": t_vec,
+            # identification — true
+            "id_q": q,
+            "id_qdot": qdot,
+            "id_qddot": qddot,
+            "id_eta": eta,
+            "id_tau": tau,
+            "id_Fn": Fn,
+            "id_branch_s": branch_s,
+            "id_root_count": root_count,
+            "id_branch_switched": switched.astype(int),
+            # identification — measurements
+            "id_q_meas": q_meas,
+            "id_qdot_meas": qdot_meas,
+            "id_qddot_meas": qddot_meas,
+            "id_eta_meas": eta_meas,
+            "id_tau_meas": tau_meas,
+            # prognosis — true
+            "prog_q": q_prog,
+            "prog_qdot": qdot_prog,
+            "prog_qddot": qddot_prog,
+            "prog_eta": eta_prog,
+            "prog_tau": tau_prog,
+            "prog_Fn": Fn_prog,
+            "prog_branch_s": branch_s_prog,
+            "prog_branch_switched": switched_prog.astype(int),
+            # prognosis — measurements
+            "prog_q_meas": q_prog_meas,
+            "prog_qdot_meas": qdot_prog_meas,
+            "prog_qddot_meas": qddot_prog_meas,
+            "prog_eta_meas": eta_prog_meas,
+            "prog_tau_meas": tau_prog_meas,
+        }
+    )
 
 
 def save_csv(path: str = "dupont_sdof.csv"):
@@ -437,7 +464,9 @@ def save_csv(path: str = "dupont_sdof.csv"):
 
 def plot_states(save_path: str | None = None):
     labels = [
-        r"$q$", r"$\dot q$", r"$\ddot q$",
+        r"$q$",
+        r"$\dot q$",
+        r"$\ddot q$",
         r"$\eta=B\dot q$ (latent damping force)",
         r"$\tau(t)$, band-limited broadband input",
         r"$F_n=C\ddot q+D$",
@@ -447,7 +476,8 @@ def plot_states(save_path: str | None = None):
     fig, axes = plt.subplots(6, 1, figsize=(13, 14), sharex=True)
     fig.suptitle(
         "Dupont-style implicit Coulomb-friction SDOF: identification states",
-        fontsize=15, y=0.995,
+        fontsize=15,
+        y=0.995,
     )
     for ax, sig, lab in zip(axes, signals, labels):
         ax.plot(t_vec, sig, lw=0.9)
@@ -461,7 +491,9 @@ def plot_states(save_path: str | None = None):
 
 def plot_prog_states(save_path: str | None = None):
     labels = [
-        r"$q$", r"$\dot q$", r"$\ddot q$",
+        r"$q$",
+        r"$\dot q$",
+        r"$\ddot q$",
         r"$\eta=B\dot q$ (latent damping force)",
         r"$\tau(t)$, chirp (0.5$\to$3 Hz)",
         r"$F_n=C\ddot q+D$",
@@ -471,7 +503,8 @@ def plot_prog_states(save_path: str | None = None):
     fig, axes = plt.subplots(6, 1, figsize=(13, 14), sharex=True)
     fig.suptitle(
         "Dupont-style implicit Coulomb-friction SDOF: prognosis states",
-        fontsize=15, y=0.995,
+        fontsize=15,
+        y=0.995,
     )
     for ax, sig, lab in zip(axes, signals, labels):
         ax.plot(t_vec, sig, lw=0.9)
@@ -504,10 +537,20 @@ def plot_curve_with_measurements(save_path: str | None = None):
     neg = branch_s[idx] < 0
     stuck = branch_s[idx] == 0
 
-    ax.scatter(qddot_meas[idx][pos],   tau_eff_meas[idx][pos],   s=10, alpha=0.35, label=r"$s=+1$")
-    ax.scatter(qddot_meas[idx][neg],   tau_eff_meas[idx][neg],   s=10, alpha=0.35, label=r"$s=-1$")
+    ax.scatter(
+        qddot_meas[idx][pos], tau_eff_meas[idx][pos], s=10, alpha=0.35, label=r"$s=+1$"
+    )
+    ax.scatter(
+        qddot_meas[idx][neg], tau_eff_meas[idx][neg], s=10, alpha=0.35, label=r"$s=-1$"
+    )
     if stuck.any():
-        ax.scatter(qddot_meas[idx][stuck], tau_eff_meas[idx][stuck], s=10, alpha=0.35, label=r"$s=0$ (stuck)")
+        ax.scatter(
+            qddot_meas[idx][stuck],
+            tau_eff_meas[idx][stuck],
+            s=10,
+            alpha=0.35,
+            label=r"$s=0$ (stuck)",
+        )
 
     ax.axvline(-params.D / params.C, ls="--", lw=1.4, label=r"$F_n=0$ kink")
     ax.set_xlabel(r"$\ddot q$")
@@ -522,7 +565,9 @@ def plot_curve_with_measurements(save_path: str | None = None):
 
 def plot_measurement_timeseries(save_path: str | None = None):
     fig, axes = plt.subplots(4, 1, figsize=(13, 10), sharex=True)
-    fig.suptitle("Clean states with noisy measurements (identification)", fontsize=15, y=0.995)
+    fig.suptitle(
+        "Clean states with noisy measurements (identification)", fontsize=15, y=0.995
+    )
     pairs = [
         (q, q_meas, r"$q$"),
         (qdot, qdot_meas, r"$\dot q$"),
@@ -532,7 +577,9 @@ def plot_measurement_timeseries(save_path: str | None = None):
     stride = 8
     for ax, (clean, meas, lab) in zip(axes, pairs):
         ax.plot(t_vec, clean, lw=1.0, label="clean")
-        ax.scatter(t_vec[::stride], meas[::stride], s=5, alpha=0.35, label="noisy meas.")
+        ax.scatter(
+            t_vec[::stride], meas[::stride], s=5, alpha=0.35, label="noisy meas."
+        )
         ax.set_ylabel(lab)
         ax.grid(True, alpha=0.3)
         ax.legend(fontsize=8, loc="upper right")
@@ -551,7 +598,9 @@ def plot_all(prefix: str = "dupont_sdof"):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Dupont-style SDOF implicit friction simulator")
+    parser = argparse.ArgumentParser(
+        description="Dupont-style SDOF implicit friction simulator"
+    )
     parser.add_argument("--plot", action="store_true", help="Show and save plots")
     parser.add_argument("--prefix", default="dupont_sdof", help="Plot filename prefix")
     parser.add_argument("--csv", default="", help="CSV path (both id + prog sections)")

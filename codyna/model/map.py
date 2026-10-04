@@ -9,6 +9,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
+
 try:
     from tqdm.auto import tqdm
 except Exception:  # pragma: no cover - tqdm is optional for non-notebook runs.
@@ -206,9 +207,7 @@ def bayesian_linear_refit(
     # theta_tilde = theta * col_scale / y_scale
     m0_s = m0 * col_scale / y_scale
 
-    precision_s = Lambda + np.einsum(
-        "ni,nj,n->ij", J_s, J_s, w
-    ) / float(sigma2_eps)
+    precision_s = Lambda + np.einsum("ni,nj,n->ij", J_s, J_s, w) / float(sigma2_eps)
     cov_s = np.linalg.inv(precision_s)
 
     rhs_s = np.einsum("ij,j->i", Lambda, m0_s) + np.einsum(
@@ -1163,11 +1162,11 @@ class Mapper:
                 rho_max=cfg.rho_max,
                 binary_penalty=cfg.binary_penalty,
                 inner_l1=cfg.inner_l1,
-            seed=cfg.seed + seed_offset,
-            strict_topk=cfg.strict_topk,
-            show_progress=cfg.show_progress,
-            progress_desc=f"mapper {kind} atoms",
-        )
+                seed=cfg.seed + seed_offset,
+                strict_topk=cfg.strict_topk,
+                show_progress=cfg.show_progress,
+                progress_desc=f"mapper {kind} atoms",
+            )
 
             lib = TermLibrary(
                 primitive_terms=primitive_terms,

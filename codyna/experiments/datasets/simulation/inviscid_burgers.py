@@ -168,7 +168,7 @@ DOMAIN_LENGTH = 2.0
 t_vec = np.linspace(0.0, T_FINAL, N_t)
 x_vec = np.linspace(-1.0, 1.0, N_x, endpoint=False)  # periodic: x=-1 == x=+1
 dt = float(t_vec[1] - t_vec[0])
-dx = float(x_vec[1] - x_vec[0])                       # dx = 2 / N_x
+dx = float(x_vec[1] - x_vec[0])  # dx = 2 / N_x
 
 
 def _flux(u):
@@ -177,10 +177,12 @@ def _flux(u):
 
 
 def _rusanov_step(u, local_dt):
-    u_r = np.roll(u, -1)                                    # u_{i+1}
-    a = np.maximum(np.abs(u), np.abs(u_r))                  # local max wave speed
-    flux_half = 0.5 * (_flux(u) + _flux(u_r)) - 0.5 * a * (u_r - u)   # F_{i+1/2}
-    return u - (local_dt / dx) * (flux_half - np.roll(flux_half, 1))    # F_{i-1/2} = roll(+1)
+    u_r = np.roll(u, -1)  # u_{i+1}
+    a = np.maximum(np.abs(u), np.abs(u_r))  # local max wave speed
+    flux_half = 0.5 * (_flux(u) + _flux(u_r)) - 0.5 * a * (u_r - u)  # F_{i+1/2}
+    return u - (local_dt / dx) * (
+        flux_half - np.roll(flux_half, 1)
+    )  # F_{i-1/2} = roll(+1)
 
 
 def _rusanov_flux_div(u):
@@ -205,9 +207,9 @@ def _simulate(u0, f_t=None):
         f_n = float(f_t[n]) if f_t is not None else 0.0
         while remaining > 1e-15:
             max_speed = max(float(np.max(np.abs(u))), 1e-8)
-            stable_dt = 0.45 * dx / max_speed              # CFL = 0.45
+            stable_dt = 0.45 * dx / max_speed  # CFL = 0.45
             local_dt = min(remaining, stable_dt)
-            u = _rusanov_step(u, local_dt) + local_dt * f_n   # source term
+            u = _rusanov_step(u, local_dt) + local_dt * f_n  # source term
             remaining -= local_dt
         out[:, n + 1] = u
 
@@ -230,11 +232,17 @@ def _tvd_dx(field):
     du_left = (field - np.roll(field, 1, axis=0)) / dx
     du_right = (np.roll(field, -1, axis=0) - field) / dx
     same_sign = du_left * du_right > 0.0
-    return np.where(same_sign, np.sign(du_left) * np.minimum(np.abs(du_left), np.abs(du_right)), 0.0)
+    return np.where(
+        same_sign, np.sign(du_left) * np.minimum(np.abs(du_left), np.abs(du_right)), 0.0
+    )
 
 
 def _smooth_periodic(field):
-    return 0.25 * np.roll(field, 1, axis=0) + 0.5 * field + 0.25 * np.roll(field, -1, axis=0)
+    return (
+        0.25 * np.roll(field, 1, axis=0)
+        + 0.5 * field
+        + 0.25 * np.roll(field, -1, axis=0)
+    )
 
 
 # --- Identification dataset ---
@@ -243,27 +251,27 @@ def _smooth_periodic(field):
 # locations and speeds -> ongoing interaction throughout T_FINAL=0.80.
 # t*_min ~ 0.18 (mode 3), field active from t~0.18 to t=0.80.
 u0_id = (
-    1.0 * np.sin(1.0 * np.pi * x_vec) +
-    0.8 * np.sin(2.0 * np.pi * x_vec + 0.4) +
-    0.6 * np.sin(3.0 * np.pi * x_vec + 0.9) +
-    0.4 * np.sin(4.0 * np.pi * x_vec + 1.5) +
-    0.3 * np.sin(5.0 * np.pi * x_vec + 0.2) +
-    0.2 * np.sin(6.0 * np.pi * x_vec + 1.1)
+    1.0 * np.sin(1.0 * np.pi * x_vec)
+    + 0.8 * np.sin(2.0 * np.pi * x_vec + 0.4)
+    + 0.6 * np.sin(3.0 * np.pi * x_vec + 0.9)
+    + 0.4 * np.sin(4.0 * np.pi * x_vec + 1.5)
+    + 0.3 * np.sin(5.0 * np.pi * x_vec + 0.2)
+    + 0.2 * np.sin(6.0 * np.pi * x_vec + 1.1)
 )
 # Normalise to max |u0| = 1 so wave speeds are O(1)
 u0_id /= float(np.max(np.abs(u0_id)))
 
 u_id = _simulate(u0_id)
 u_x_id = _central_dx(u_id)
-eta_id = u_id * u_x_id        # latent force eta = u u_x
-u_t_id = -eta_id               # PDE: u_t = -eta
+eta_id = u_id * u_x_id  # latent force eta = u u_x
+u_t_id = -eta_id  # PDE: u_t = -eta
 u_x_tvd_id = _tvd_dx(u_id)
 u_x_tvd_smooth_id = 0.75 * u_x_tvd_id + 0.25 * _smooth_periodic(u_x_tvd_id)
 eta_flux_id = _rusanov_flux_div(u_id)
 eta_tvd_id = u_id * u_x_tvd_smooth_id
 u_t_flux_id = -eta_flux_id
 
-noise_std = 0.01 * float(np.sqrt(np.mean(u_id**2)))    # 1% RMS noise
+noise_std = 0.01 * float(np.sqrt(np.mean(u_id**2)))  # 1% RMS noise
 id_u_meas = u_id + noise_std * np.random.randn(*u_id.shape)
 
 # --- Prognosis dataset ---
@@ -273,31 +281,30 @@ id_u_meas = u_id + noise_std * np.random.randn(*u_id.shape)
 # f(t) = 0.4*sin(2*pi*t/T) + 0.2*cos(6*pi*t/T) — multi-frequency, amplitude ~0.4
 # This modulates shock speeds and creates a richer eta identification target.
 u0_prog = (
-    0.6 * np.sin(2.0 * np.pi * x_vec + 0.7) +
-    0.9 * np.sin(3.0 * np.pi * x_vec + 0.2) +
-    0.7 * np.sin(4.0 * np.pi * x_vec + 1.3) +
-    0.5 * np.sin(5.0 * np.pi * x_vec + 0.6) +
-    0.4 * np.sin(6.0 * np.pi * x_vec + 1.8) +
-    0.3 * np.sin(7.0 * np.pi * x_vec + 0.4)
+    0.6 * np.sin(2.0 * np.pi * x_vec + 0.7)
+    + 0.9 * np.sin(3.0 * np.pi * x_vec + 0.2)
+    + 0.7 * np.sin(4.0 * np.pi * x_vec + 1.3)
+    + 0.5 * np.sin(5.0 * np.pi * x_vec + 0.6)
+    + 0.4 * np.sin(6.0 * np.pi * x_vec + 1.8)
+    + 0.3 * np.sin(7.0 * np.pi * x_vec + 0.4)
 )
 u0_prog /= float(np.max(np.abs(u0_prog)))
 
 # f(t): multi-frequency body force, O(1.2) — dominates smooth eta, strongly modulates shocks
-f_prog_t = (
-    1.2 * np.sin(2.0 * np.pi * t_vec / T_FINAL) +
-    0.6 * np.cos(6.0 * np.pi * t_vec / T_FINAL)
+f_prog_t = 1.2 * np.sin(2.0 * np.pi * t_vec / T_FINAL) + 0.6 * np.cos(
+    6.0 * np.pi * t_vec / T_FINAL
 )
 
 u_prog = _simulate(u0_prog, f_t=f_prog_t)
 u_x_prog = _central_dx(u_prog)
-eta_prog = u_prog * u_x_prog           # nonlinear latent force (no f)
+eta_prog = u_prog * u_x_prog  # nonlinear latent force (no f)
 u_x_tvd_prog = _tvd_dx(u_prog)
 u_x_tvd_smooth_prog = 0.75 * u_x_tvd_prog + 0.25 * _smooth_periodic(u_x_tvd_prog)
 eta_flux_prog = _rusanov_flux_div(u_prog)
 eta_tvd_prog = u_prog * u_x_tvd_smooth_prog
 # f broadcast over spatial axis: shape (N_x, N_t)
 f_prog_grid = np.broadcast_to(f_prog_t[None, :], (N_x, N_t)).copy()
-u_t_prog = -eta_prog + f_prog_grid     # full PDE RHS: u_t = -eta + f(t)
+u_t_prog = -eta_prog + f_prog_grid  # full PDE RHS: u_t = -eta + f(t)
 u_t_flux_prog = -eta_flux_prog + f_prog_grid
 
 

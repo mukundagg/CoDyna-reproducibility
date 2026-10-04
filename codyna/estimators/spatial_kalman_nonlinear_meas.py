@@ -78,9 +78,11 @@ class SpatialKalmanFilterSmootherNonlinearMeas:
             _cfn = self.constraint_fn
             if _cfn is not None:
                 P_pre = jax.vmap(lambda L: _sym(L @ L.T))(L_post_all)
+
                 def _apply_c(x_col, P):
                     x_c, P_c = _cfn(x_col[:, 0], P, t)
                     return x_c[:, None], P_c
+
                 x_post_all, P_post_c = jax.vmap(_apply_c)(x_post_all, P_pre)
                 L_post_all = jax.vmap(lambda P: _chol_psd(P, self.jitter))(P_post_c)
 
@@ -204,7 +206,9 @@ class SpatialKalmanFilterSmootherNonlinearMeas:
         sign, logdet = jnp.linalg.slogdet(S)
         logdet = jnp.where((sign <= 0) | ~jnp.isfinite(logdet), nan, logdet)
         S_inv_v = jnp.linalg.solve(S, innov)
-        mahal = jnp.nansum(jnp.where(jnp.isfinite(innov * S_inv_v), innov * S_inv_v, nan))
+        mahal = jnp.nansum(
+            jnp.where(jnp.isfinite(innov * S_inv_v), innov * S_inv_v, nan)
+        )
         n_obs = jnp.sum(mf)
         nll = 0.5 * (
             n_obs * jnp.log(jnp.asarray(2.0 * math.pi, dtype=dtype))

@@ -1021,8 +1021,8 @@ def make_lrd_noise(
     import numpy as _np
 
     x_vec = _np.asarray(x_vec, dtype=_np.float64)
-    N_x   = len(x_vec)
-    q_d   = float(q_d)
+    N_x = len(x_vec)
+    q_d = float(q_d)
     if x_vec.ndim != 1 or N_x < 2 or not _np.all(_np.isfinite(x_vec)):
         raise ValueError("x_vec must contain at least two finite grid coordinates")
     if not _np.isfinite(q_d) or q_d < 0.0:
@@ -1038,7 +1038,7 @@ def make_lrd_noise(
     if method == "fourier":
         cols = []
         n_pairs = rank // 2
-        domain  = float(x_vec[-1] - x_vec[0] + (x_vec[1] - x_vec[0]))  # period
+        domain = float(x_vec[-1] - x_vec[0] + (x_vec[1] - x_vec[0]))  # period
         for k in range(1, n_pairs + 1):
             cols.append(_np.sin(2.0 * _np.pi * k * x_vec / domain))
             cols.append(_np.cos(2.0 * _np.pi * k * x_vec / domain))
@@ -1049,11 +1049,9 @@ def make_lrd_noise(
 
     elif method == "rbf":
         domain = float(x_vec[-1] - x_vec[0])
-        l      = rbf_lengthscale if rbf_lengthscale is not None else domain / rank
-        z      = _np.linspace(x_vec[0], x_vec[-1], rank)
-        L      = sigma_macro * _np.exp(
-            -0.5 * ((x_vec[:, None] - z[None, :]) / l) ** 2
-        )
+        l = rbf_lengthscale if rbf_lengthscale is not None else domain / rank
+        z = _np.linspace(x_vec[0], x_vec[-1], rank)
+        L = sigma_macro * _np.exp(-0.5 * ((x_vec[:, None] - z[None, :]) / l) ** 2)
 
     else:
         raise ValueError(f"method must be 'fourier' or 'rbf', got '{method}'")
@@ -1143,7 +1141,9 @@ def _extract_dplr(P, rank_eff, jitter=1e-12):
     P = 0.5 * (P + P.T)
     rank_eff = min(max(int(rank_eff), 0), P.shape[0])
     if rank_eff == 0:
-        return np.clip(np.diag(P), 0.0, None), np.zeros((P.shape[0], 0), dtype=np.float64)
+        return np.clip(np.diag(P), 0.0, None), np.zeros(
+            (P.shape[0], 0), dtype=np.float64
+        )
     if P.shape[0] <= 64:
         return _dense_to_dplr(P, rank=rank_eff, jitter=jitter)
 
@@ -1161,12 +1161,8 @@ def _extract_dplr(P, rank_eff, jitter=1e-12):
     P_scaled = P / matrix_scale
     sample = np.einsum("ij,jk->ik", P_scaled, omega, optimize=True)
     Q, _ = np.linalg.qr(sample, mode="reduced")
-    covariance_times_basis = np.einsum(
-        "ij,jk->ik", P_scaled, Q, optimize=True
-    )
-    projected = np.einsum(
-        "ji,jk->ik", Q, covariance_times_basis, optimize=True
-    )
+    covariance_times_basis = np.einsum("ij,jk->ik", P_scaled, Q, optimize=True)
+    projected = np.einsum("ji,jk->ik", Q, covariance_times_basis, optimize=True)
     projected = 0.5 * (projected + projected.T)
     eigvals, eigvecs = np.linalg.eigh(projected)
     order = np.argsort(eigvals)[::-1][:rank_eff]
@@ -1277,7 +1273,9 @@ def particle_rollout_prognosis(
             derived_samples[name] = np.zeros(
                 (n_particles, n_steps) + value0.shape, dtype=np.float64
             )
-            nominal_derived[name] = np.zeros((n_steps,) + value0.shape, dtype=np.float64)
+            nominal_derived[name] = np.zeros(
+                (n_steps,) + value0.shape, dtype=np.float64
+            )
 
     step_iter = range(n_steps)
     if show_progress:
@@ -1389,9 +1387,7 @@ def crps_ensemble(samples, truth):
             (n,) + (1,) * (sorted_samples.ndim - 1)
         )
         pairwise_mean_abs = (
-            2.0
-            * np.sum((2.0 * weights - n - 1.0) * sorted_samples, axis=0)
-            / (n * n)
+            2.0 * np.sum((2.0 * weights - n - 1.0) * sorted_samples, axis=0) / (n * n)
         )
         term2 = 0.5 * pairwise_mean_abs
     return float(np.mean(term1 - term2))
@@ -1534,9 +1530,7 @@ def dplr_ut_uq(
     dplr_diag_hist = np.zeros((N, aug_dim), dtype=np.float64)
     max_rank = rank_eff
     dplr_factor_hist = np.zeros((N, aug_dim, max_rank), dtype=np.float64)
-    cov_state = (
-        np.zeros((N, n_z, n_z), dtype=np.float64) if return_cov_state else None
-    )
+    cov_state = np.zeros((N, n_z, n_z), dtype=np.float64) if return_cov_state else None
     mean_derived = {}
     var_derived = {}
 
@@ -1559,12 +1553,10 @@ def dplr_ut_uq(
                 sigma_k = center_k[None, :]
                 Wc_k = np.ones(1, dtype=np.float64)
             else:
-                lam_k = alpha ** 2 * (q_k + kappa) - q_k
+                lam_k = alpha**2 * (q_k + kappa) - q_k
                 denom_k = q_k + lam_k
                 if denom_k <= 0.0:
-                    raise ValueError(
-                        "UT scaling requires alpha**2 * (q + kappa) > 0"
-                    )
+                    raise ValueError("UT scaling requires alpha**2 * (q + kappa) > 0")
                 scale_k = np.sqrt(denom_k)
                 sigma_k = np.concatenate(
                     [
@@ -1575,7 +1567,7 @@ def dplr_ut_uq(
                     axis=0,
                 )
                 W0m_k = lam_k / denom_k
-                W0c_k = W0m_k + (1.0 - alpha ** 2 + beta)
+                W0c_k = W0m_k + (1.0 - alpha**2 + beta)
                 Wi_k = 0.5 / denom_k
                 Wm_k = np.concatenate(
                     [np.array([W0m_k], dtype=np.float64), np.full(2 * q_k, Wi_k)]
@@ -1636,7 +1628,7 @@ def dplr_ut_uq(
             ut_mean_state[k + 1] = z_next
             P_aug = Q_aug_step.copy()
         else:
-            lam = alpha ** 2 * (q + kappa) - q
+            lam = alpha**2 * (q + kappa) - q
             denom = q + lam
             if denom <= 0.0:
                 raise ValueError("UT scaling requires alpha**2 * (q + kappa) > 0")
@@ -1650,14 +1642,10 @@ def dplr_ut_uq(
                 axis=0,
             )
             W0m = lam / denom
-            W0c = W0m + (1.0 - alpha ** 2 + beta)
+            W0c = W0m + (1.0 - alpha**2 + beta)
             Wi = 0.5 / denom
-            Wm = np.concatenate(
-                [np.array([W0m], dtype=np.float64), np.full(2 * q, Wi)]
-            )
-            Wc = np.concatenate(
-                [np.array([W0c], dtype=np.float64), np.full(2 * q, Wi)]
-            )
+            Wm = np.concatenate([np.array([W0m], dtype=np.float64), np.full(2 * q, Wi)])
+            Wc = np.concatenate([np.array([W0c], dtype=np.float64), np.full(2 * q, Wi)])
 
             propagated = np.zeros((2 * q + 1, aug_dim), dtype=np.float64)
             for i, point in enumerate(sigma):
@@ -1699,8 +1687,7 @@ def dplr_ut_uq(
         "mean_derived": mean_derived,
         "var_derived": var_derived,
         "std_derived": {
-            name: np.sqrt(np.clip(var, 0.0, None))
-            for name, var in var_derived.items()
+            name: np.sqrt(np.clip(var, 0.0, None)) for name, var in var_derived.items()
         },
         "Q_aug": Q_aug,
     }

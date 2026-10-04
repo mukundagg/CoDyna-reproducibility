@@ -70,7 +70,9 @@ def refit_burgers_mapper_coefficient(
     central_ux = np.asarray(central_ux, dtype=np.float64)
     expected = mean.shape[:-1]
     if mean.ndim < 2 or cov.shape != (*mean.shape, mean.shape[-1]):
-        raise ValueError("mean/cov must have shapes (..., state) and (..., state, state)")
+        raise ValueError(
+            "mean/cov must have shapes (..., state) and (..., state, state)"
+        )
     if stitched_ux.shape != expected or central_ux.shape != expected:
         raise ValueError("stitched_ux and central_ux must match mean.shape[:-1]")
     if not 0.0 < smooth_threshold <= 1.0:
@@ -95,8 +97,11 @@ def refit_burgers_mapper_coefficient(
     target = mean[..., eta_index][mask]
     weights = 1.0 / np.maximum(cov[..., eta_index, eta_index][mask], 1e-12)
     theta0, _ = bayesian_linear_refit(
-        feature[:, None], target, weights=weights,
-        prior_precision=prior_precision, sigma2_eps=1.0,
+        feature[:, None],
+        target,
+        weights=weights,
+        prior_precision=prior_precision,
+        sigma2_eps=1.0,
     )
     target_scale = max(float(np.std(target)), 1e-12)
     residual = target - float(theta0[0]) * feature
@@ -104,8 +109,11 @@ def refit_burgers_mapper_coefficient(
         float(np.average((residual / target_scale) ** 2, weights=weights)), 1e-12
     )
     theta, theta_cov = bayesian_linear_refit(
-        feature[:, None], target, weights=weights,
-        prior_precision=prior_precision, sigma2_eps=weighted_residual_scale,
+        feature[:, None],
+        target,
+        weights=weights,
+        prior_precision=prior_precision,
+        sigma2_eps=weighted_residual_scale,
     )
     return BurgersCoefficientRefit(
         mean=float(theta[0]),
@@ -385,7 +393,11 @@ class MappingModel:
     @staticmethod
     def _display_name(name: str) -> str:
         replacements = {"x": "q", "y": "v", "z": "z", "u": "u", "v": "a", "w": "b"}
-        pattern = r"(?<![A-Za-z])(" + "|".join(re.escape(k) for k in replacements) + r")(?![A-Za-z])"
+        pattern = (
+            r"(?<![A-Za-z])("
+            + "|".join(re.escape(k) for k in replacements)
+            + r")(?![A-Za-z])"
+        )
         out = re.sub(pattern, lambda m: replacements[m.group(1)], name)
         if "*" in out and "(" not in out:
             return "*".join(f"({part})" for part in out.split("*"))
@@ -405,7 +417,9 @@ class MappingModel:
         if self.product_terms_enabled == "always" or self.mapper_mode == "composition":
             selector_good_nrmse = -1.0
         return MapperConfig(
-            degree=max(self.degree, 2) if self.product_terms_enabled == "always" else self.degree,
+            degree=max(self.degree, 2)
+            if self.product_terms_enabled == "always"
+            else self.degree,
             min_degree=self.min_degree,
             steps=self.epochs,
             primitive_lr=self.lr,
@@ -501,9 +515,7 @@ class MappingModel:
             known_dim=known_dim,
             joint_coef_mean=np.array(r.coef_mean, dtype=np.float64),
             joint_coef_cov=(
-                None
-                if r.coef_cov is None
-                else np.array(r.coef_cov, dtype=np.float64)
+                None if r.coef_cov is None else np.array(r.coef_cov, dtype=np.float64)
             ),
         )
 
@@ -629,7 +641,9 @@ class MappingModel:
             cls._term_value_jax(terms[int(i)], Theta)
             for i in fit_result.selected_indices
         ]
-        return jnp.stack(cols, axis=-1) if cols else jnp.zeros((*features.shape[:-1], 0))
+        return (
+            jnp.stack(cols, axis=-1) if cols else jnp.zeros((*features.shape[:-1], 0))
+        )
 
     @classmethod
     def _closure_stats_jax(cls, result: MapperResult, features):
@@ -711,7 +725,7 @@ class MappingModel:
         phi_fn: Callable,
         eta_obs_channel,
         R_base: jnp.ndarray,
-        ) -> Callable:
+    ) -> Callable:
         R_j = jnp.array(R_base, dtype=jnp.float64)
         state_idx = jnp.array(result.state_indices, dtype=jnp.int32)
         channels = (
@@ -727,9 +741,7 @@ class MappingModel:
 
             features = x_anc[..., state_idx]
             Phi = jnp.asarray(phi_fn(x_anc), dtype=jnp.float64)
-            eta_mean, epistemic_var = self._partitioned_stats_jax(
-                result, features, Phi
-            )
+            eta_mean, epistemic_var = self._partitioned_stats_jax(result, features, Phi)
 
             y_out = y_t
             R_eff = R_j

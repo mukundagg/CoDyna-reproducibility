@@ -149,13 +149,17 @@ def metrics(
                 sign, logdet = np.linalg.slogdet(Sigma_t)
 
             if sign <= 0 or not np.isfinite(logdet):
-                print(f"  [metrics] WARNING: Sigma_t not PD at t={t} after fallback jitter — skipping timestep NLL.")
+                print(
+                    f"  [metrics] WARNING: Sigma_t not PD at t={t} after fallback jitter — skipping timestep NLL."
+                )
                 continue
 
             try:
                 quad = resid @ np.linalg.solve(Sigma_t, resid)
             except np.linalg.LinAlgError:
-                print(f"  [metrics] WARNING: singular Sigma_t at t={t} — skipping timestep NLL.")
+                print(
+                    f"  [metrics] WARNING: singular Sigma_t at t={t} — skipping timestep NLL."
+                )
                 continue
 
             nll_accum += 0.5 * (logdet + quad + D * np.log(2.0 * np.pi))
@@ -189,7 +193,9 @@ def aggregate_runs(metric_dicts: List[Dict[str, float]]) -> Dict[str, Dict[str, 
     common_keys = set(metric_dicts[0].keys())
     for d in metric_dicts[1:]:
         common_keys &= set(d.keys())
-    common_keys = sorted(k for k in common_keys if not isinstance(metric_dicts[0][k], list))
+    common_keys = sorted(
+        k for k in common_keys if not isinstance(metric_dicts[0][k], list)
+    )
 
     agg = {}
     for k in common_keys:
@@ -204,7 +210,7 @@ def aggregate_runs(metric_dicts: List[Dict[str, float]]) -> Dict[str, Dict[str, 
     n = len(metric_dicts)
     col_w = 12
     header = f"{'Metric':<16}" + "".join(
-        f"{('Run ' + str(i+1)):>{col_w}}" for i in range(n)
+        f"{('Run ' + str(i + 1)):>{col_w}}" for i in range(n)
     )
     header += f"{'Mean':>{col_w}}{'Std':>{col_w}}"
     print(header)
@@ -447,7 +453,7 @@ def plot_posterior(
             alpha=0.4,
             linewidth=0,
             color=(5 / 255, 157 / 255, 245 / 255),
-            label=f"{int(conf*100)}% CI",
+            label=f"{int(conf * 100)}% CI",
         )
         ax.plot(time_steps, mean_arr[:, d], color="red", label="Median")
 
@@ -505,7 +511,7 @@ def plot_mapper_posterior(
         hi,
         alpha=0.4,
         color=(5 / 255, 157 / 255, 245 / 255),
-        label=f"Mapper {int(conf*100)}% CI",
+        label=f"Mapper {int(conf * 100)}% CI",
     )
     plt.plot(time_steps, eta_mean, color="red", lw=2, label="Mapper Mean")
 
