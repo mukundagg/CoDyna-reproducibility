@@ -10,7 +10,6 @@ FitzHugh--Nagumo, Allen--Cahn, and inviscid Burgers.
 
 - Python 3.11 or newer
 - [uv](https://docs.astral.sh/uv/)
-- No GPU is required. An NVIDIA GPU is optional and can accelerate long sweeps.
 
 ## Install
 
@@ -82,8 +81,8 @@ uv run pytest
 
 ## Hardware
 
-CoDyna runs on CPU and does not require an NVIDIA GPU. JAX selects the
-available device automatically; verify the active device with:
+CoDyna runs on CPU. JAX selects the available device automatically; verify the
+active device with:
 
 ```bash
 uv run python -c "import jax; print(jax.devices())"
