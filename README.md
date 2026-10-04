@@ -4,7 +4,7 @@ CoDyna learns coupled dynamics from imperfect differential constraints using
 Gaussian-process state-space models and Kalman filtering/smoothing. This
 repository contains the installable library, the four benchmark datasets, and
 the primary experiment code used for the paper: Coulomb friction,
-FitzHugh--Nagumo, Allen--Cahn, and inviscid Burgers.
+FitzHugh-Nagumo, Allen--Cahn, and inviscid Burgers.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ Open the benchmark notebooks with:
 uv run jupyter lab codyna/final_experiments
 ```
 
-The notebooks cover Coulomb friction, FitzHugh--Nagumo, Allen--Cahn, and
+The notebooks cover Coulomb friction, FitzHugh-Nagumo, Allen--Cahn, and
 inviscid Burgers, including their sparse and unknown-coefficient variants.
 The dataset generators are in `codyna/experiments/datasets/simulation/`.
 
