@@ -7,7 +7,7 @@ name = "codyna"
 version = "0.1.0"
 description = "CoDyna: learning coupled dynamics from imperfect differential constraints"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "jax>=0.8",
     "flax>=0.12",
@@ -33,4 +33,3 @@ namespaces = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-
