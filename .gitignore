@@ -9,4 +9,6 @@ results/
 plots/
 *.pickle
 *.pkl
-
+!paper_figures/
+!paper_figures/artifacts/
+!paper_figures/artifacts/*.pkl
