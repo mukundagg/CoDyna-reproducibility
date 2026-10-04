@@ -70,25 +70,29 @@ decoder = Decoder(
 model = InferenceModel(decoder=decoder, rng_seed=0, rank=8)
 
 posterior, losses = model.train(
-    observations=jnp.asarray(y_train)[None, ...],
-    x0=jnp.asarray(x0)[None, ...],
-    P0=jnp.asarray(P0)[None, ...],
+    observations=jnp.asarray(y_train),
+    x0=jnp.asarray(x0),
+    P0=jnp.asarray(P0),
     iterations=500,
     posterior_samples=120,
 )
 identification = model.infer(
-    observations=jnp.asarray(y_all)[None, ...],
+    observations=jnp.asarray(y_all),
     posterior_params=posterior,
-    x0=jnp.asarray(x0)[None, ...],
-    P0=jnp.asarray(P0)[None, ...],
+    x0=jnp.asarray(x0),
+    P0=jnp.asarray(P0),
     smooth=True,
 )
-state_mean = identification.mean[0]
-state_covariance = identification.cov[0]
+state_mean = identification.mean
+state_covariance = identification.cov
 ```
 
-`y_train` and `y_all` have shape `(time, measurement_channels)`. `H` maps the
-augmented state to those channels and `R` is the measurement covariance. For a
+The observation arrays have shape
+`(n_patches, n_times, n_measurement_channels)`. An ODE uses one patch; a PDE
+uses one local patch per spatial site. Correspondingly, `x0` has shape
+`(n_patches, state_dimension)` and `P0` has shape
+`(n_patches, state_dimension, state_dimension)`. `H` maps each augmented state
+to its measurement channels and `R` is the measurement covariance. For a
 nonlinear measurement, use
 `SquareRootKalmanFilterSmootherNonlinearMeas` and pass `H=None, h=h` to the
 decoder.
@@ -100,18 +104,19 @@ identification result. The mapper below searches quadratic and cubic terms,
 keeps one active term, and returns a coefficient posterior.
 
 ```python
-import numpy as np
+import jax.numpy as jnp
 
 from codyna.model.map import Mapper, MapperConfig, nrmse
 
-X_train = np.asarray(state_mean[:train_index, state_columns])
-eta_train = np.asarray(state_mean[:train_index, latent_column])
+patch = 0
+X_train = jnp.asarray(state_mean[patch, :train_index][:, state_columns])
+eta_train = jnp.asarray(state_mean[patch, :train_index, latent_column])
 
 mapper = Mapper(
     X_train=X_train,
     y_train=eta_train,
-    eta_var_train=np.asarray(
-        state_covariance[:train_index, latent_column, latent_column]
+    eta_var_train=jnp.asarray(
+        state_covariance[patch, :train_index, latent_column, latent_column]
     ),
     config=MapperConfig(
         degree=3,
@@ -136,7 +141,8 @@ the unresolved contribution.
 Prognosis closes the shifted-regime model with `mapped_law` and propagates the
 state without assimilating new observations. The time-step function has the
 signature `step_fn(k, state, coefficients) -> next_state`. Coefficient and
-state uncertainty can be propagated with DPLR-UT:
+state uncertainty can be propagated with the diagonal-plus-low-rank
+unscented transform (DPLR-UT):
 
 ```python
 from codyna.model.inferrer import dplr_ut_uq
@@ -196,7 +202,8 @@ checkpoints are written below
   measurement version used by the implicit Coulomb-friction benchmark.
 - `codyna.estimators.periodic_fourier_operator` fits the regularised periodic
   second-derivative operator used by Allen--Cahn.
-- `codyna.model.inferrer` provides DPLR-UT propagation, particle propagation,
+- `codyna.model.inferrer` provides diagonal-plus-low-rank unscented-transform
+  (DPLR-UT) propagation, particle propagation,
   Gaussian CRPS, and ensemble CRPS.
 - `codyna.model.map` provides polynomial libraries, sparse law selection,
   Bayesian coefficient refitting, prediction, and uncertainty decomposition.
