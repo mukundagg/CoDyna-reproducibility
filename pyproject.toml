@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codyna"
+version = "0.1.0"
+description = "CoDyna: learning coupled dynamics from imperfect differential constraints"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "jax>=0.8",
+    "flax>=0.12",
+    "numpyro>=0.19",
+    "optax>=0.2",
+    "numpy>=2.0",
+    "scipy>=1.16",
+    "sympy>=1.14",
+    "scikit-learn>=1.8",
+    "optuna>=4.7",
+    "matplotlib>=3.10",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+experiments = ["pandas>=2.2", "scienceplots>=2.1", "jupyterlab>=4.0"]
+test = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["codyna*"]
+namespaces = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
