@@ -969,24 +969,27 @@ def _one_orbit_idx(v, burn_frac=0.4):
     return start, len(v)
 
 
-def _orbit_band(ax, v, w, std_eta, alpha=0.25):
-    """Closed orbit polygon band. Cap std before calling to prevent self-intersection."""
-    vp = np.concatenate([v + 2 * std_eta, (v - 2 * std_eta)[::-1]])
-    wp = np.concatenate([w, w[::-1]])
+def _covariance_tube(ax, mean, covariance, label=None):
+    """Draw a 95% phase-space tube from the joint (v, w) covariance."""
+    mean = np.asarray(mean, dtype=np.float64)
+    covariance = np.asarray(covariance, dtype=np.float64)
+    tangent = np.gradient(mean, axis=0)
+    tangent_norm = np.linalg.norm(tangent, axis=1)
+    tangent_norm = np.maximum(tangent_norm, 1e-12)
+    normal = np.column_stack([-tangent[:, 1], tangent[:, 0]]) / tangent_norm[:, None]
+    normal_variance = np.einsum("ni,nij,nj->n", normal, covariance, normal)
+    half_width = 1.96 * np.sqrt(np.maximum(normal_variance, 0.0))
+    upper = mean + half_width[:, None] * normal
+    lower = mean - half_width[:, None] * normal
     ax.fill(
-        vp,
-        wp,
+        np.concatenate([upper[:, 0], lower[::-1, 0]]),
+        np.concatenate([upper[:, 1], lower[::-1, 1]]),
         color=(5 / 255, 157 / 255, 245 / 255),
-        alpha=alpha,
+        alpha=0.28,
         edgecolor="none",
         zorder=2,
+        label=label,
     )
-
-
-def _orbit_cap(v, std, frac=0.15):
-    """Cap std so 2*std <= frac * orbit_vrange → no polygon crossing."""
-    vrange = float(np.ptp(v))
-    return np.clip(std, 0, frac * vrange / 2.0)
 
 
 _sc = np.where(np.abs(np.diff(prog_I_ext)) > 1e-12)[0]
@@ -1003,8 +1006,14 @@ with plt.style.context(["science", "ieee"]):
     j0, j1 = _one_orbit_idx(id_v)
     pv, pw = v_id_pred[i0:i1], w_id_pred[i0:i1]
     tv, tw = id_v[j0:j1], id_w[j0:j1]
-    _se_id = _orbit_cap(pv, std_eta_id[i0:i1])
-    _orbit_band(ax, pv, pw, _se_id)
+    _id_mean_vw = np.column_stack([v_id_pred, w_id_pred])
+    _id_cov_vw = cov_id[:, [0, 2]][:, :, [0, 2]]
+    _covariance_tube(
+        ax,
+        _id_mean_vw[i0:i1],
+        _id_cov_vw[i0:i1],
+        label="95% covariance tube",
+    )
     ax.plot(pv, pw, color="tab:red", lw=1.2, zorder=3, label="Predicted")
     ax.plot(
         tv, tw, color="black", lw=1.0, ls="--", dashes=(4, 2), zorder=4, label="Truth"
@@ -1020,8 +1029,6 @@ with plt.style.context(["science", "ieee"]):
 
     pp0, pp1 = _one_orbit_idx(v_virtual[:_si])
     _v_orb, _w_orb = v_virtual[pp0:pp1], w_virtual[pp0:pp1]
-    _se_pre = _orbit_cap(_v_orb, std_fhn[pp0:pp1, 3])
-    _orbit_band(ax, _v_orb, _w_orb, _se_pre)
 
     _v_post, _w_post = v_virtual[_si:], w_virtual[_si:]
 
@@ -1036,6 +1043,11 @@ with plt.style.context(["science", "ieee"]):
     ax.plot(
         _tv, _tw, color="black", lw=1.0, ls="--", dashes=(4, 2), zorder=4, label="Truth"
     )
+
+    _prog_mean_vw = np.column_stack([v_virtual, w_virtual])
+    _prog_cov_vw = np.asarray(uq_fhn["cov_state"], dtype=np.float64)
+    _covariance_tube(ax, _prog_mean_vw[pp0:pp1], _prog_cov_vw[pp0:pp1])
+    _covariance_tube(ax, _prog_mean_vw[_si:], _prog_cov_vw[_si:])
 
     _fv = np.concatenate([_pv[np.isfinite(_pv)], _tv[np.isfinite(_tv)]])
     _fw = np.concatenate([_pw[np.isfinite(_pw)], _tw[np.isfinite(_tw)]])

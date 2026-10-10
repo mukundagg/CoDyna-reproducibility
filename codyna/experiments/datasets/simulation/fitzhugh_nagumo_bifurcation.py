@@ -218,7 +218,7 @@ noise_std = 0.01 * float(np.sqrt(np.mean(v_id**2)))
 id_v_meas = v_id + noise_std * np.random.randn(N_t)
 
 
-# --- Prognosis (I_ext step 0.5 -> 0.9 at T_STEP=100) ---
+# --- Prognosis (I_ext step 0.5 -> 0.2 at T_STEP=100) ---
 def _I_prog(t):
     return I_EXT_PROG_1 if t < T_STEP else I_EXT_PROG_2
 
