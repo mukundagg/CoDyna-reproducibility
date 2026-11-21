@@ -1,0 +1,5 @@
+,nominal_rmse_mV,nominal_rmse_mV,state_band_coverage_pct,state_band_coverage_pct,measured_band_coverage_pct,measured_band_coverage_pct
+,mean,std,mean,std,mean,std
+uncertainty,,,,,,
+coefficient only,3.2104876178578663,0.6921114631623351,6.325923332749869,1.3210266696064648,85.89332599834964,2.9249639105683585
+joint initial state and coefficient,3.2104876178578663,0.6921114631623351,6.5559750943962385,1.321026669606464,85.89332599834964,2.9249639105683585

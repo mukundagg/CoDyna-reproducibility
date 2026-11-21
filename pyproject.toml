@@ -24,6 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 experiments = ["pandas>=2.2", "scienceplots>=2.1", "jupyterlab>=4.0"]
+silverbox = ["nonlinear-benchmarks==1.0.1", "pandas>=2.2", "scienceplots>=2.1"]
 test = ["pytest>=8.0"]
 
 [tool.setuptools.packages.find]

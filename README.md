@@ -194,6 +194,22 @@ checkpoints are written below
 `codyna/final_experiments/prognosis_comparison/results/`; the summary CSV is
 `prognosis_dplr_vs_mc_summary.csv`.
 
+### Silverbox
+
+Install the benchmark loader with `uv sync --extra experiments --extra silverbox`.
+Open `codyna/final_experiments/silverbox.ipynb` or run both stages from the repository root:
+
+```bash
+MPLBACKEND=Agg uv run --extra silverbox python codyna/final_experiments/silverbox/run.py
+MPLBACKEND=Agg uv run --extra silverbox python codyna/final_experiments/silverbox/joint_prognosis.py results/silverbox/identification results/silverbox/prognosis
+```
+
+The loader downloads the SNLS80mV benchmark on first use. The identification
+script fits five seeds and saves the mapped coefficients and nominal rollouts.
+The prognosis script propagates the initial-state and coefficient uncertainties
+on the separate arrowhead interval. Saved manuscript scores are in
+[`paper_figures/silverbox/`](paper_figures/silverbox/).
+
 ## Reproduce the paper figures
 
 The publication-ready PDFs and their saved plotting artifacts are in
@@ -207,6 +223,7 @@ experiment notebooks rather than by a separate combined notebook:
   `allen_cahn_unknown_coeff.ipynb`
 - Inviscid Burgers: `inviscid_burgers.ipynb` and
   `inviscid_burgers_sparse.ipynb`
+- Silverbox: `silverbox.ipynb`, including the joint prognosis step
 
 Each notebook contains its own identification, mapping, prognosis, and plotting
 cells. The two conceptual schematics are supplied directly as vector PDFs.
