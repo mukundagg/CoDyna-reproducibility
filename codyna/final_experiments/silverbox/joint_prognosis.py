@@ -1,4 +1,7 @@
-"""Silverbox prognosis with an augmented state and an uncertain initial condition."""
+"""Silverbox prognosis with an uncertain initial state and coefficient.
+
+Uses the CoDyna library routine ``dplr_ut_uq`` (augmented unscented transform).
+"""
 
 import argparse
 from pathlib import Path
@@ -12,6 +15,9 @@ import pandas as pd
 import scienceplots  # registers the Matplotlib styles
 
 from audit_silverbox import DAMPING, MASS, STIFFNESS
+from codyna.model.inferrer import dplr_ut_uq
+
+jax.config.update("jax_enable_x64", True)
 
 
 def initial_belief(outputs, dt):
@@ -25,42 +31,35 @@ def initial_belief(outputs, dt):
     return estimator @ outputs, variance * estimator @ estimator.T, variance
 
 
-@jax.jit
 def propagate(forcing, dt, degree, mean, covariance):
-    """Resample augmented sigma points after each four-substep RK4 update."""
-    wm = jnp.array([0.0] + [1 / 6] * 6)
-    wc = wm.at[0].set(2.0)
+    """Propagate [q, speed, coefficient] with CoDyna's augmented unscented transform."""
+    forcing = jnp.asarray(forcing)
 
-    def rhs(points, force):
-        q, speed, c = points.T
-        acc = (force - DAMPING * speed - STIFFNESS * q - c * q**degree) / MASS
-        return jnp.stack([speed, acc, jnp.zeros_like(c)], axis=1)
+    def step(k, state, coefficient):
+        def rhs(z, force):
+            acc = (force - DAMPING * z[1] - STIFFNESS * z[0]
+                   - coefficient[0] * z[0] ** degree) / MASS
+            return jnp.stack([z[1], acc])
 
-    def interval(belief, pair):
-        centre, cov = belief
-        eig, basis = jnp.linalg.eigh((cov + cov.T) * 0.5)
-        offsets = (basis * jnp.sqrt(3 * jnp.maximum(eig, 0))).T
-        points = jnp.concatenate([centre[None], centre + offsets, centre - offsets])
-        left, right = pair
-        step = dt / 4
+        left, right = forcing[k], forcing[k + 1]
+        h = dt / 4
         for substep in range(4):
             a = left + (right - left) * substep / 4
             b = left + (right - left) * (substep + 1) / 4
             mid = (a + b) / 2
-            k1 = rhs(points, a)
-            k2 = rhs(points + step * k1 / 2, mid)
-            k3 = rhs(points + step * k2 / 2, mid)
-            k4 = rhs(points + step * k3, b)
-            points += step * (k1 + 2 * k2 + 2 * k3 + k4) / 6
-        updated = wm @ points
-        residual = points - updated
-        cov = residual.T @ (wc[:, None] * residual)
-        return (updated, cov), (updated[0], cov[0, 0])
+            k1 = rhs(state, a)
+            k2 = rhs(state + h * k1 / 2, mid)
+            k3 = rhs(state + h * k2 / 2, mid)
+            k4 = rhs(state + h * k3, b)
+            state = state + h * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+        return state
 
-    _, (centres, variances) = jax.lax.scan(
-        interval, (mean, covariance), (forcing[:-1], forcing[1:])
+    out = dplr_ut_uq(
+        np.tile(np.asarray(mean[:2]), (len(forcing), 1)), jax.jit(step),
+        np.asarray(mean[2:]), np.asarray(covariance[2:, 2:]),
+        P0_z=np.asarray(covariance[:2, :2]),
     )
-    return jnp.r_[mean[0], centres], jnp.r_[covariance[0, 0], variances]
+    return out["ut_mean_state"][:, 0], out["var_state"][:, 0]
 
 
 def run(source, output, seed_count=5):
@@ -81,7 +80,7 @@ def run(source, output, seed_count=5):
         for label in ("coefficient only", "joint initial state and coefficient"):
             if label.startswith("joint"):
                 initial_cov[:2, :2] = p0
-            mean, var = map(np.asarray, propagate(u, dt, degree, centre, initial_cov))
+            mean, var = propagate(u, dt, degree, np.asarray(centre), initial_cov)
             if not (np.isfinite(mean).all() and np.isfinite(var).all()):
                 raise ValueError(f"Nonfinite prognosis: seed {seed}, {label}")
             error = (q - mean)[9:]
