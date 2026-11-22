@@ -197,17 +197,11 @@ checkpoints are written below
 ### Silverbox
 
 Install the benchmark loader with `uv sync --extra experiments --extra silverbox`.
-Open `codyna/final_experiments/silverbox.ipynb` or run both stages from the repository root:
+Run `codyna/final_experiments/silverbox.ipynb`. It identifies the law for five seeds, then
+propagates the initial-state and coefficient uncertainties with `dplr_ut_uq` on the
+separate arrowhead interval. Outputs go to `results/silverbox/`.
 
-```bash
-MPLBACKEND=Agg uv run --extra silverbox python codyna/final_experiments/silverbox/run.py
-MPLBACKEND=Agg uv run --extra silverbox python codyna/final_experiments/silverbox/joint_prognosis.py results/silverbox/identification results/silverbox/prognosis
-```
-
-The loader downloads the SNLS80mV benchmark on first use. The identification
-script fits five seeds and saves the mapped coefficients and nominal rollouts.
-The prognosis script propagates the initial-state and coefficient uncertainties
-on the separate arrowhead interval. Saved manuscript scores are in
+The loader downloads the SNLS80mV benchmark on first use. Saved manuscript scores are in
 [`paper_figures/silverbox/`](paper_figures/silverbox/).
 
 ### Robustness, coverage and stiff-oscillator checks
