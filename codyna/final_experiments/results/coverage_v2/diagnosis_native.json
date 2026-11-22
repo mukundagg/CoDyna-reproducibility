@@ -1,0 +1,79 @@
+{
+  "fit_seed": 0,
+  "native_qddot_noise_std": 1.865676165415696,
+  "native_q_noise_std": 0.15116013256927044,
+  "loss_final": 17816.684374568693,
+  "seconds_load": 0.1844181249907706,
+  "seconds_fit": 69.69198466700618,
+  "seconds_single_mapper_fit": 1.6980663340073079,
+  "full_window_4000": {
+    "mu": 0.4725908466768575,
+    "mu_sd": 0.04213779683751095,
+    "B": 1.9918785944117836,
+    "B_sd": 0.04846446788842934,
+    "support": "q",
+    "method": "auto_selected_primitive",
+    "residual_sigma2": 3.6337736977274235
+  },
+  "train_window_3200": {
+    "mu": 0.4736088251811388,
+    "mu_sd": 0.044020944184986706,
+    "B": 2.006648195276357,
+    "B_sd": 0.05418266053869701,
+    "support": "q",
+    "method": "auto_selected_primitive",
+    "residual_sigma2": 3.54354275133037
+  },
+  "bias_decomposition": {
+    "clean_X_clean_y": {
+      "mu": 0.5000000022559685,
+      "B": 1.999999995802287
+    },
+    "clean_X_smooth_y": {
+      "mu": 0.48685592062105615,
+      "B": 2.0070898105525043
+    },
+    "smooth_X_clean_y": {
+      "mu": 0.4724213762486741,
+      "B": 1.9944371840459152
+    },
+    "smooth_X_smooth_y": {
+      "mu": 0.4725908466768575,
+      "B": 1.9918785944117836,
+      "mu_sd": 0.04213779683751095,
+      "B_sd": 0.04846446788842934
+    },
+    "clean_X_raw_noisy_y": {
+      "mu": 0.5080767058387924,
+      "B": 1.9925965039231455
+    }
+  },
+  "smoother_diagnostics": {
+    "sign_qdot_mismatch_frac": 0.02375,
+    "phi_corr_with_true": 0.9597169592704049,
+    "phi_std_ratio": 0.9947047951122988,
+    "qddot_std_ratio": 0.9943006635723421,
+    "qdot_rmse": 0.4490699629172372,
+    "qddot_rmse": 1.0567727329172016,
+    "eta_tot_rmse": 1.0503641676523798,
+    "lambda_median": [
+      0.8138943258127446,
+      0.922047934936144
+    ],
+    "sigma_median": [
+      33.3797124652135,
+      16.792959771048743
+    ]
+  },
+  "residual_calibration_check": {
+    "s_eta": 23.072462479488426,
+    "sigma2_delta_phys": 3.6337736977274235,
+    "sigma_delta_norm": 0.08261996185219167,
+    "tau_int": 38.928726658618324,
+    "n_eff": 102.75188384859362,
+    "lags_used": 276,
+    "sd_scale_factor": 0.5154898154113684,
+    "calibrated_mu_sd": 0.02172160511361026,
+    "calibrated_B_sd": 0.024982939605816632
+  }
+}

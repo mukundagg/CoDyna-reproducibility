@@ -210,6 +210,20 @@ The prognosis script propagates the initial-state and coefficient uncertainties
 on the separate arrowhead interval. Saved manuscript scores are in
 [`paper_figures/silverbox/`](paper_figures/silverbox/).
 
+### Robustness, coverage and stiff-oscillator checks
+
+Scripts in `codyna/final_experiments/` write their raw records and summaries to `codyna/final_experiments/results/<name>/`, each with its own `README.md`:
+
+| Script | Results folder | Content |
+| --- | --- | --- |
+| `stress_tests.py` | `stress_tests` | Coulomb noise, sparsity and library misspecification |
+| `coulomb_table_recompute.py` | `coulomb_table_recompute` | Five-seed Coulomb unknown-mu table |
+| `coulomb_coupled_row.py` | `coulomb_coupled_row` | Measurement-coupling ablation row |
+| `coverage_study.py`, `coverage_study_v2.py`, `coverage_study_fhn_duffing.py` | `coverage_study`, `coverage_v2`, `coverage_fhn_duffing` | Interval coverage studies |
+| `baselines_sindy_accel.py` | `baselines_sindy_accel` | Library-based baselines on acceleration data |
+| `stiff_oscillator.py`, `stiff_timing_rerun.py` | `stiff_timing_rerun` | Stiff-oscillator study and timing rerun |
+| `theory_check.py` | - | Numerical check of the theory statements |
+
 ## Reproduce the paper figures
 
 The publication-ready PDFs and their saved plotting artifacts are in
