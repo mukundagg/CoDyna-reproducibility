@@ -1,10 +1,10 @@
 # CoDyna
 
 CoDyna learns coupled dynamics from imperfect differential constraints using
-Gaussian-process state-space models and Kalman filtering/smoothing. This
-repository contains the installable library, the four benchmark datasets, and
-the primary experiment code used for the paper: Coulomb friction,
-FitzHugh-Nagumo, Allen-Cahn, and Inviscid Burgers.
+Gaussian-process state-space models and Kalman filtering/smoothing. The
+repository includes the installable library and experiment code for Coulomb
+friction, FitzHugh-Nagumo, Allen-Cahn, Inviscid Burgers, and Silverbox. It bundles
+the four synthetic datasets and downloads the Silverbox data on first use.
 
 ## Requirements
 
